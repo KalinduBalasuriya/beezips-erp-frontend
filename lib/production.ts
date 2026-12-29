@@ -1,5 +1,5 @@
 import type { ProductionOutput } from "./schemas";
-import type { CreateProductionRequest } from "./api/types";
+import type { CreateProductionRequest, FlavorDto } from "./api/types";
 
 /**
  * Rules behind the Add Production form (spec §48.3–§48.6).
@@ -15,15 +15,35 @@ export interface MaterialRowInput {
   quantity: string;
 }
 
+/** One "Add pulp" row within a multi-fruit flavor, held the same way. */
+export interface PulpRowInput {
+  pulpRawMaterialId: string;
+  kg: string;
+}
+
 /** One flavor's run, as the form holds it while being edited. The fruit kg
- *  covers the whole run; either size may be left blank, but not both. Each run
- *  is saved as its own production, so the materials it used belong to it. */
+ *  covers the whole run of a single-fruit flavor; a multi-fruit one lists its
+ *  `pulps` instead, and whichever does not apply is kept empty. Either size may
+ *  be left blank, but not both. Each run is saved as its own production, so the
+ *  materials it used belong to it. */
 export interface ProductionRowInput {
   flavorId: string;
   kg: string;
   largeBottles: string;
   smallBottles: string;
+  pulps: PulpRowInput[];
   materials: MaterialRowInput[];
+}
+
+/** Whether a flavor blends several fruits. The API's casing varies. */
+export const isMultiFruit = (flavor: Pick<FlavorDto, "type"> | undefined): boolean =>
+  flavor?.type.toLowerCase() === "multi";
+
+/** Kg of pulp across a flavor's pulp rows; blank rows count as nothing. Rounded
+ *  to the gram so 0.1 + 0.2 does not read as 0.30000000000000004. */
+export function totalPulpKg(pulps: Pick<PulpRowInput, "kg">[]): number {
+  const sum = pulps.reduce((total, p) => total + Math.max(0, Number(p.kg) || 0), 0);
+  return Math.round(sum * 1000) / 1000;
 }
 
 /**
@@ -80,7 +100,11 @@ export function toCreateProductionRequest(form: ProductionOutput): CreateProduct
     productionDate: form.date,
     batches: form.rows.map((row) => ({
       flavorId: row.flavorId,
-      usedFruitKg: row.kg,
+      usedFruitKg: row.kind === "single" ? row.kg : 0,
+      pulps:
+        row.kind === "multi"
+          ? row.pulps.map((p) => ({ pulpRawMaterialId: p.pulpRawMaterialId, kg: p.kg }))
+          : [],
       largeQty: row.largeBottles,
       smallQty: row.smallBottles,
       notes,

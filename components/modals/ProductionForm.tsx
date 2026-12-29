@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { Factory, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Factory, Plus, Trash2 } from "lucide-react";
 import {
   batchConsumption,
+  isMultiFruit,
   toCreateProductionRequest,
+  totalPulpKg,
 } from "../../lib/production";
 import {
   NOTES_MAX_LENGTH,
@@ -11,13 +13,16 @@ import {
   type FormIssues,
 } from "../../lib/schemas";
 import { newRowKey, prependRow, type Keyed } from "../../lib/rowKey";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
 import { toISODate } from "../../lib/period";
 import { qty as fmtQty } from "../../lib/format";
 import { inputStyle, inputClass } from "../../lib/formStyles";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetFlavorsQuery } from "../../store/api/flavorsApi";
-import { useGetSelectableRawMaterialsQuery } from "../../store/api/rawMaterialsApi";
+import {
+  useGetPulpsQuery,
+  useGetSelectableRawMaterialsQuery,
+} from "../../store/api/rawMaterialsApi";
 import { useCreateProductionMutation } from "../../store/api/productionsApi";
 import Modal from "./Modal";
 import Field from "../ui/Field";
@@ -28,6 +33,7 @@ import FormErrors from "./FormErrors";
 import type {
   MaterialRowInput,
   ProductionRowInput,
+  PulpRowInput,
 } from "../../lib/production";
 import type { RawMaterialDto } from "../../lib/api/types";
 import { UNIT_LABEL } from "../../lib/rawMaterials";
@@ -48,15 +54,22 @@ const emptyRow = (): RowInput => ({
   kg: "",
   largeBottles: "",
   smallBottles: "",
+  pulps: [],
   materials: [],
 });
+
+const emptyPulp = (): PulpRowInput => ({ pulpRawMaterialId: "", kg: "" });
+
+/** Pulp weights keep their decimals, unlike bottle counts. */
+const fmtKg = (kg: number) => kg.toLocaleString("en-LK", { maximumFractionDigits: 3 });
 
 /* desktop columns shared by the heading row and every flavor row, so the
    headings sit exactly over their inputs; the last track is the remove button */
 const ROW_GRID =
   "sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_2.5rem] sm:gap-2";
 
-/* the three quantities each flavor row takes; fruit kg covers both sizes */
+/* the quantities each flavor row takes; fruit kg covers both sizes, and is
+   left out for a multi-fruit flavor, which lists its pulps instead */
 const QUANTITY_FIELDS: {
   key: "kg" | "largeBottles" | "smallBottles";
   caption: string;
@@ -74,6 +87,9 @@ export default function ProductionForm({
 }: ProductionFormProps) {
   const flavorsQuery = useGetFlavorsQuery();
   const materialsQuery = useGetSelectableRawMaterialsQuery("production");
+  /* only multi-fruit flavors need these, so a failure here is reported in the
+     pulp section rather than blocking the whole form */
+  const pulpsQuery = useGetPulpsQuery();
   const [createProduction, { isLoading: saving }] = useCreateProductionMutation();
 
   const [rows, setRows] = useState<RowInput[]>(() => [emptyRow()]);
@@ -84,6 +100,13 @@ export default function ProductionForm({
   const [issues, setIssues] = useState<FormIssues | null>(null);
   /* what the API rejected the last save with; cleared on the next attempt */
   const [serverErrors, setServerErrors] = useState<string[]>([]);
+  const errorsRef = useRef<HTMLDivElement>(null);
+
+  /* the save button is pinned outside the scrolling body, so a rejection could
+     otherwise land out of sight */
+  useEffect(() => {
+    if (serverErrors.length > 0) errorsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [serverErrors]);
 
   const flavors = flavorsQuery.data ?? [];
   const materialOptions = materialsQuery.data ?? [];
@@ -94,6 +117,10 @@ export default function ProductionForm({
   const materialById = new Map<number, RawMaterialDto>(
     materialOptions.map((m) => [m.id, m]),
   );
+  const flavorById = new Map(flavors.map((f) => [String(f.id), f]));
+  const pulpOptions = pulpsQuery.data ?? [];
+  const pulpById = new Map(pulpOptions.map((p) => [String(p.id), p]));
+  const isMultiRow = (row: RowInput) => isMultiFruit(flavorById.get(row.flavorId));
 
   /* a new flavor goes first, beside the Add button. Row positions shift
      either way, so per-row messages are cleared rather than left on the
@@ -108,6 +135,29 @@ export default function ProductionForm({
   };
   const updateRow = (i: number, patch: Partial<RowInput>) =>
     setRows(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+
+  /* fruit kg and pulps belong to one flavor type each, so crossing between
+     types clears what the new one does not use */
+  const changeFlavor = (i: number, flavorId: string) => {
+    const multi = isMultiFruit(flavorById.get(flavorId));
+    if (multi === isMultiRow(rows[i])) {
+      updateRow(i, { flavorId });
+      return;
+    }
+    updateRow(i, { flavorId, kg: "", pulps: multi ? [emptyPulp()] : [] });
+    setIssues(null);
+  };
+
+  const addPulp = (i: number) =>
+    updateRow(i, { pulps: [...rows[i].pulps, emptyPulp()] });
+  const removePulp = (i: number, p: number) => {
+    updateRow(i, { pulps: rows[i].pulps.filter((_, idx) => idx !== p) });
+    setIssues(null);
+  };
+  const updatePulp = (i: number, p: number, patch: Partial<PulpRowInput>) =>
+    updateRow(i, {
+      pulps: rows[i].pulps.map((pulp, idx) => (idx === p ? { ...pulp, ...patch } : pulp)),
+    });
 
   const addMaterial = (i: number) =>
     updateRow(i, {
@@ -127,12 +177,12 @@ export default function ProductionForm({
 
   /* one message per line: the first unresolved complaint about any of its
      fields, so a half-filled row shows a single line rather than four. A
-     flavor row's own line leaves its materials to speak for themselves. */
-  const firstIssue = (prefix: string, exclude?: string) => {
+     flavor row's own line leaves its materials and pulps to speak for themselves. */
+  const firstIssue = (prefix: string, exclude: string[] = []) => {
     const fields = issues?.fields ?? {};
     const key = Object.keys(fields).find(
       (k) =>
-        k.startsWith(prefix) && !(exclude && k.startsWith(exclude)) && fields[k],
+        k.startsWith(prefix) && !exclude.some((e) => k.startsWith(e)) && fields[k],
     );
     return key ? fields[key] : undefined;
   };
@@ -144,7 +194,11 @@ export default function ProductionForm({
 
   const submit = async () => {
     if (saving) return;
-    const result = validate(productionSchema, { date, rows, notes });
+    const result = validate(productionSchema, {
+      date,
+      rows: rows.map((r) => ({ ...r, kind: isMultiRow(r) ? "multi" : "single" })),
+      notes,
+    });
     if (!result.ok) {
       setIssues(result.issues);
       return;
@@ -156,8 +210,12 @@ export default function ProductionForm({
       await createProduction(toCreateProductionRequest(result.data)).unwrap();
       onSaved();
     } catch (error) {
+      const apiError = error as Parameters<typeof getApiErrorMessages>[0];
+      const messages = getApiErrorMessages(apiError);
+      /* a stock conflict (409) explains itself in the problem's title alone */
+      const conflict = !!apiError && "status" in apiError && apiError.status === 409;
       setServerErrors(
-        getApiErrorMessages(error as Parameters<typeof getApiErrorMessages>[0]),
+        conflict ? [getApiLoadErrorMessage(apiError, messages[0])] : messages,
       );
     }
   };
@@ -241,14 +299,21 @@ export default function ProductionForm({
             <span>Flavor</span>
             {QUANTITY_FIELDS.map((f) => (
               <span key={f.key} className="truncate">
-                {f.caption}
+                {/* no fruit heading over a column every row leaves empty */}
+                {f.key === "kg" && rows.every(isMultiRow) ? "" : f.caption}
               </span>
             ))}
           </div>
 
           <div className="space-y-3 mb-4 sm:space-y-2 sm:mb-5">
             {rows.map((row, i) => {
-              const error = firstIssue(`rows.${i}.`, `rows.${i}.materials.`);
+              const error = firstIssue(`rows.${i}.`, [
+                `rows.${i}.materials.`,
+                `rows.${i}.pulps.`,
+              ]);
+              const flavor = flavorById.get(row.flavorId);
+              const multi = isMultiFruit(flavor);
+              const chosenPulps = new Set(row.pulps.map((p) => p.pulpRawMaterialId));
               return (
                 <div
                   key={row.key}
@@ -259,10 +324,12 @@ export default function ProductionForm({
                       line, with kg / large / small on the line below; from sm up
                       the quantities join the main grid as one line */}
                   <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 ${ROW_GRID} sm:items-center`}>
-                    <div className="min-w-0">
+                    {/* a blend has no fruit kg, so its name takes that column too and
+                        the bottles stay under their headings */}
+                    <div className={`min-w-0 ${multi ? "sm:col-span-2" : ""}`}>
                       <Select
                         value={row.flavorId}
-                        onChange={(e) => updateRow(i, { flavorId: e.target.value })}
+                        onChange={(e) => changeFlavor(i, e.target.value)}
                         aria-label={`Flavor for row ${i + 1}`}
                       >
                         <option value="" disabled>
@@ -274,7 +341,8 @@ export default function ProductionForm({
                             value={f.id}
                             disabled={chosen.has(String(f.id)) && row.flavorId !== String(f.id)}
                           >
-                            {f.name}
+                            {/* an option holds plain text only, so the tag is text */}
+                            {isMultiFruit(f) ? `${f.name} · Blend` : f.name}
                           </option>
                         ))}
                       </Select>
@@ -288,8 +356,10 @@ export default function ProductionForm({
                     >
                       <Trash2 size={15} color={C.danger} />
                     </button>
-                    <div className="col-span-2 grid grid-cols-3 gap-2 sm:contents">
-                      {QUANTITY_FIELDS.map((f) => (
+                    <div
+                      className={`col-span-2 grid gap-2 sm:contents ${multi ? "grid-cols-2" : "grid-cols-3"}`}
+                    >
+                      {QUANTITY_FIELDS.filter((f) => !(multi && f.key === "kg")).map((f) => (
                         <label key={f.key} className="block min-w-0">
                           <span
                             className="block text-[10px] uppercase tracking-wide mb-0.5 sm:hidden"
@@ -311,6 +381,15 @@ export default function ProductionForm({
                     </div>
                   </div>
 
+                  {!multi && flavor?.pulpName && (
+                    <p
+                      className="text-[11px] mt-1"
+                      style={{ fontFamily: FONT_BODY, color: C.ink400 }}
+                    >
+                      Uses {flavor.pulpName}
+                    </p>
+                  )}
+
                   {error && (
                     <p
                       className="text-[11px] mt-0.5"
@@ -318,6 +397,132 @@ export default function ProductionForm({
                     >
                       {error}
                     </p>
+                  )}
+
+                  {/* ---------- the pulps blended into a multi-fruit flavor ---------- */}
+                  {multi && (
+                    <div
+                      className="mt-2.5 rounded-lg p-2.5"
+                      style={{ background: C.surface, border: `1px solid ${C.line}` }}
+                      role="group"
+                      aria-label={`Pulps used for flavor row ${i + 1}`}
+                    >
+                      <p
+                        className="text-[11px] font-medium mb-1.5 sm:text-xs"
+                        style={{ fontFamily: FONT_BODY, color: C.ink600 }}
+                      >
+                        Pulps used
+                      </p>
+
+                      {pulpsQuery.isLoading ? (
+                        <Skeleton className="h-10 w-full" />
+                      ) : !pulpsQuery.data ? (
+                        <ErrorState
+                          message="Could not load pulps."
+                          onRetry={() => pulpsQuery.refetch()}
+                        />
+                      ) : pulpOptions.length === 0 ? (
+                        <p
+                          className="text-[11px]"
+                          style={{ fontFamily: FONT_BODY, color: C.ink600 }}
+                        >
+                          No pulps are set up yet.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {row.pulps.map((p, j) => {
+                            const pulp = pulpById.get(p.pulpRawMaterialId);
+                            const pulpError = firstIssue(`rows.${i}.pulps.${j}.`);
+                            return (
+                              <div key={j}>
+                                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
+                                  <div className="col-span-2 min-w-0 sm:col-span-1">
+                                    <Select
+                                      value={p.pulpRawMaterialId}
+                                      onChange={(e) =>
+                                        updatePulp(i, j, { pulpRawMaterialId: e.target.value })
+                                      }
+                                      aria-label={`Pulp ${j + 1} for flavor row ${i + 1}`}
+                                    >
+                                      <option value="" disabled>
+                                        Choose pulp
+                                      </option>
+                                      {pulpOptions.map((opt) => (
+                                        <option
+                                          key={opt.id}
+                                          value={opt.id}
+                                          disabled={
+                                            chosenPulps.has(String(opt.id)) &&
+                                            p.pulpRawMaterialId !== String(opt.id)
+                                          }
+                                        >
+                                          {opt.name} · {fmtKg(opt.inStockKg)} kg in stock
+                                        </option>
+                                      ))}
+                                    </Select>
+                                  </div>
+                                  <TextInput
+                                    type="number"
+                                    min="0"
+                                    inputMode="decimal"
+                                    placeholder="kg"
+                                    aria-label={`Kg of pulp ${j + 1} for flavor row ${i + 1}`}
+                                    value={p.kg}
+                                    onChange={(e) => updatePulp(i, j, { kg: e.target.value })}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => removePulp(i, j)}
+                                    disabled={row.pulps.length === 1}
+                                    className="flex items-center justify-center h-11 w-11 shrink-0 rounded-md transition-colors hover:bg-black/5 disabled:opacity-30 sm:h-10 sm:w-10"
+                                    aria-label={`Remove pulp ${j + 1} from flavor row ${i + 1}`}
+                                  >
+                                    <Trash2 size={15} color={C.danger} />
+                                  </button>
+                                </div>
+
+                                {/* a warning only: the API has the final say on stock */}
+                                {pulp && Number(p.kg) > pulp.inStockKg && (
+                                  <p
+                                    className="flex items-center gap-1 text-[11px] mt-0.5"
+                                    style={{ fontFamily: FONT_BODY, color: C.brandInk }}
+                                  >
+                                    <AlertTriangle size={12} aria-hidden /> Only{" "}
+                                    {fmtKg(pulp.inStockKg)} kg in stock
+                                  </p>
+                                )}
+                                {pulpError && (
+                                  <p
+                                    className="text-[11px] mt-0.5"
+                                    style={{ fontFamily: FONT_BODY, color: C.danger }}
+                                  >
+                                    {pulpError}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => addPulp(i)}
+                              disabled={row.pulps.length >= pulpOptions.length}
+                              className="flex items-center gap-1 text-[11px] font-medium px-2 min-h-8 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:text-xs"
+                              style={{ fontFamily: FONT_BODY, color: C.brandInk }}
+                            >
+                              <Plus size={13} aria-hidden /> Add pulp
+                            </button>
+                            <span
+                              className="text-[11px] font-medium sm:text-xs"
+                              style={{ fontFamily: FONT_BODY, color: C.ink700 }}
+                            >
+                              Total pulp: {fmtKg(totalPulpKg(row.pulps))} kg
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* ---------- this flavor's other raw materials (spec §48.6) ----------
@@ -461,12 +666,6 @@ export default function ProductionForm({
             </span>
           </div>
 
-          {/* ---------- batch-wide problems, from the form or from the API ---------- */}
-          <FormErrors
-            messages={[...(issues?.form ?? []), ...serverErrors]}
-            title="This batch cannot be saved"
-          />
-
           <Field label="Batch notes (optional)" error={issues?.fields.notes}>
             <textarea
               rows={2}
@@ -479,6 +678,15 @@ export default function ProductionForm({
               onChange={(e) => setNotes(e.target.value)}
             />
           </Field>
+
+          {/* ---------- batch-wide problems, from the form or from the API ----------
+              Last in the body, so they sit right above the save button. */}
+          <div ref={errorsRef}>
+            <FormErrors
+              messages={[...(issues?.form ?? []), ...serverErrors]}
+              title="This batch cannot be saved"
+            />
+          </div>
         </>
       )}
     </Modal>

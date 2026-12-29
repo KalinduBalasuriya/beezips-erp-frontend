@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, ShoppingCart, Trash2 } from "lucide-react";
 import {
   fixedAssetSchema,
@@ -13,15 +13,16 @@ import { useCreateFixedAssetMutation } from "../../store/api/fixedAssetsApi";
 import FixedAssetFields from "./FixedAssetFields";
 import { money } from "../../lib/format";
 import { toISODate } from "../../lib/period";
-import { UNIT_LABEL } from "../../lib/rawMaterials";
+import { rawMaterialSavedMessage, UNIT_LABEL } from "../../lib/rawMaterials";
 import { toCreatePurchaseRequest } from "../../lib/purchase";
 import { getApiErrorMessages } from "../../lib/api/errors";
 import { inputStyle, inputClass } from "../../lib/formStyles";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetSelectableRawMaterialsQuery } from "../../store/api/rawMaterialsApi";
 import { useCreatePurchaseMutation } from "../../store/api/purchasesApi";
-import type { RawMaterialDto } from "../../lib/api/types";
+import type { CreateRawMaterialResponse, RawMaterialDto } from "../../lib/api/types";
 import Modal from "./Modal";
+import RawMaterialForm from "./RawMaterialForm";
 import Field from "../ui/Field";
 import TextInput from "../ui/TextInput";
 import Select from "../ui/Select";
@@ -138,6 +139,19 @@ export default function PurchaseForm({
   /* what the API rejected the last save with; cleared on the next attempt */
   const [serverErrors, setServerErrors] = useState<string[]>([]);
 
+  const [creating, setCreating] = useState(false);
+  /* the last one created, and the line it was put on */
+  const [created, setCreated] = useState<
+    { key: number; material: CreateRawMaterialResponse } | null
+  >(null);
+  const closeCreate = useCallback(() => setCreating(false), []);
+  const createdRef = useRef<HTMLDivElement>(null);
+
+  /* its line may be further down than the button that created it */
+  useEffect(() => {
+    if (created) createdRef.current?.scrollIntoView({ block: "nearest" });
+  }, [created]);
+
   const materials = materialsQuery.data ?? [];
   const ready = !materialsQuery.isLoading && !materialsQuery.isError && materials.length > 0;
   const materialById = new Map<number, RawMaterialDto>(materials.map((m) => [m.id, m]));
@@ -159,6 +173,24 @@ export default function PurchaseForm({
   const updateItem = (i: number, patch: Partial<ItemInput>) => {
     setItems(items.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
     for (const key of Object.keys(patch)) clearIssue(`items.${i}.${key}`);
+  };
+
+  /* saving it refreshes the material list by itself; this picks it on the
+     first line with nothing chosen, or on a new line when there is none, so it
+     never replaces a choice already made */
+  const onMaterialCreated = (material: CreateRawMaterialResponse) => {
+    const rawMaterialId = String(material.rawMaterialId);
+    const index = items.findIndex((it) => !it.rawMaterialId);
+    if (index !== -1) {
+      updateItem(index, { rawMaterialId });
+      setCreated({ key: items[index].key, material });
+    } else {
+      const line = { ...emptyItem(), rawMaterialId };
+      setItems(prependRow(items, line));
+      setIssues(null);
+      setCreated({ key: line.key, material });
+    }
+    closeCreate();
   };
 
   /* one message per line: the first unresolved complaint about any of its fields */
@@ -192,7 +224,19 @@ export default function PurchaseForm({
     }
   };
 
+  const newMaterialButton = (
+    <button
+      type="button"
+      onClick={() => setCreating(true)}
+      className="flex items-center gap-1 shrink-0 text-[11px] font-semibold px-2.5 py-1 min-h-8 sm:py-1.5 sm:min-h-9 rounded-md transition-colors hover:bg-black/5 sm:text-xs"
+      style={{ fontFamily: FONT_BODY, color: C.brandInk, border: `1px solid ${C.line}` }}
+    >
+      <Plus size={13} aria-hidden /> New raw material
+    </button>
+  );
+
   return (
+    <>
     <Modal
       title="Add purchase"
       subtitle={
@@ -261,10 +305,13 @@ export default function PurchaseForm({
           onRetry={() => materialsQuery.refetch()}
         />
       ) : materials.length === 0 ? (
-        <p className="text-[13px]" style={{ fontFamily: FONT_BODY, color: C.ink600 }}>
-          No raw materials are set up for purchasing yet. Add one before recording a
-          purchase.
-        </p>
+        <>
+          <p className="text-[13px] mb-3" style={{ fontFamily: FONT_BODY, color: C.ink600 }}>
+            No raw materials are set up for purchasing yet. Add one before recording a
+            purchase.
+          </p>
+          {newMaterialButton}
+        </>
       ) : (
         <>
           {/* ---------- shared by every line on this invoice ---------- */}
@@ -305,52 +352,70 @@ export default function PurchaseForm({
             />
           </Field>
 
-          {/* ---------- materials bought ---------- */}
-          <div className="flex items-center justify-between mb-2">
+          {/* ---------- items bought ---------- */}
+          <div className="flex items-center justify-between gap-2 mb-2">
             <span
               className="text-[11px] font-medium sm:text-xs"
               style={{ fontFamily: FONT_BODY, color: C.ink600 }}
             >
-              Materials purchased
+              Items purchased
             </span>
-            <button
-              type="button"
-              onClick={addItem}
-              disabled={items.length >= materials.length}
-              className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 min-h-8 sm:py-1.5 sm:min-h-9 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:text-xs"
-              style={{ fontFamily: FONT_BODY, color: C.brandInk, border: `1px solid ${C.line}` }}
-            >
-              <Plus size={13} aria-hidden /> Add material
-            </button>
+            {newMaterialButton}
           </div>
 
-          <div className="space-y-3 mb-4 sm:space-y-2 sm:mb-5">
+          {/* one box for the whole list: the add button, then a line per item */}
+          <div
+            className="rounded-lg mb-4 sm:mb-5"
+            style={{ border: `1px solid ${C.line}` }}
+          >
+            <div className="p-2.5 sm:px-3">
+              <button
+                type="button"
+                onClick={addItem}
+                disabled={items.length >= materials.length}
+                className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 min-h-8 sm:py-1.5 sm:min-h-9 rounded-md transition-colors hover:bg-black/5 disabled:opacity-40 sm:text-xs"
+                style={{ fontFamily: FONT_BODY, color: C.brandInk, border: `1px solid ${C.line}` }}
+              >
+                <Plus size={13} aria-hidden /> Add item
+              </button>
+            </div>
             {items.map((item, i) => {
               const error = lineIssue(i);
               const material = materialById.get(Number(item.rawMaterialId));
               const unit = material ? UNIT_LABEL[material.unit] : undefined;
+              /* the material just created on this line, until another is picked */
+              const justCreated =
+                created?.key === item.key &&
+                String(created.material.rawMaterialId) === item.rawMaterialId
+                  ? created.material
+                  : null;
               return (
                 <div
                   key={item.key}
-                  className="rounded-lg p-2.5 sm:p-3"
-                  style={{ border: `1px solid ${C.line}` }}
+                  ref={justCreated ? createdRef : undefined}
+                  className="p-2.5 sm:p-3"
+                  style={{ borderTop: `1px solid ${C.line}` }}
                 >
                   {/* top line: what was bought, and the remove button */}
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                     <div className="min-w-0">
                       <Select
-                        aria-label={`Raw material for line ${i + 1}`}
+                        aria-label={`Item for line ${i + 1}`}
                         value={item.rawMaterialId}
                         onChange={(e) => updateItem(i, { rawMaterialId: e.target.value })}
                       >
                         <option value="" disabled>
-                          Choose material
+                          Choose item
                         </option>
                         {materials.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.name} ({UNIT_LABEL[m.unit]})
                           </option>
                         ))}
+                        {/* stands in until the refreshed list arrives */}
+                        {justCreated && !material && (
+                          <option value={justCreated.rawMaterialId}>{justCreated.name}</option>
+                        )}
                       </Select>
                     </div>
                     <button
@@ -363,6 +428,16 @@ export default function PurchaseForm({
                       <Trash2 size={15} color={C.danger} />
                     </button>
                   </div>
+
+                  {justCreated && (
+                    <p
+                      role="status"
+                      className="mt-1 text-[11px] sm:text-xs"
+                      style={{ fontFamily: FONT_BODY, color: C.success }}
+                    >
+                      {rawMaterialSavedMessage(justCreated)}
+                    </p>
+                  )}
 
                   {/* second line: how much, at what price — in the material's own unit */}
                   <div className="grid grid-cols-2 gap-2 mt-2">
@@ -461,5 +536,10 @@ export default function PurchaseForm({
         </>
       )}
     </Modal>
+
+    {creating && (
+      <RawMaterialForm onClose={closeCreate} onSaved={onMaterialCreated} />
+    )}
+    </>
   );
 }

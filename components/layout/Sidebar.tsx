@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, X, ChevronDown } from "lucide-react";
+import { X, ChevronDown } from "lucide-react";
 import { NAV } from "../../lib/navigation";
 import { isRouteActive } from "../../lib/routes";
 import { C, FONT_HEAD, FONT_BODY } from "../../lib/theme";
@@ -87,7 +87,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           fixed inset-y-0 left-0 z-50 w-68 max-w-[85vw] flex flex-col
           transform transition-transform duration-200 ease-out
           ${open ? "translate-x-0" : "-translate-x-full"}
-          lg:static lg:z-auto lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:transition-none
+          lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:z-auto lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:transition-none
         `}
         style={{ background: C.ink900, minHeight: "100vh" }}
       >
@@ -112,7 +112,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] space-y-1">
           {NAV.map((item) => {
             const active = isActive(item, pathname);
 
@@ -183,12 +183,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="px-3 pb-6 safe-b">
-          <button className={`${rowClass} font-medium`} style={{ fontFamily: FONT_BODY, color: C.ink400 }}>
-            <Settings size={17} className="shrink-0" />
-            Settings
-          </button>
-        </div>
       </aside>
     </>
   );

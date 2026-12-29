@@ -146,13 +146,27 @@ export default function ProductionLogPage() {
         title="Production"
         subtitle={subtitle}
         action={
-          <button
-            onClick={() => open("production")}
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
-            style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
-          >
-            <Plus size={15} aria-hidden /> Add production
-          </button>
+          <div className="flex gap-2 self-start sm:self-auto shrink-0">
+            <button
+              onClick={() => open("flavor")}
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold shrink-0 transition-transform active:scale-[0.98]"
+              style={{
+                fontFamily: FONT_BODY,
+                color: C.ink700,
+                background: C.card,
+                border: `1px solid ${C.line}`,
+              }}
+            >
+              <Plus size={15} aria-hidden /> Add flavor
+            </button>
+            <button
+              onClick={() => open("production")}
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold shrink-0 transition-transform active:scale-[0.98]"
+              style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
+            >
+              <Plus size={15} aria-hidden /> Add production
+            </button>
+          </div>
         }
       />
 

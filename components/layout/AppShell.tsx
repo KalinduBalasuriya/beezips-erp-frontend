@@ -18,12 +18,24 @@ import IssueStockForm from "../modals/IssueStockForm";
 import ExpenseForm from "../modals/ExpenseForm";
 import IncomeForm from "../modals/IncomeForm";
 import DistributorForm from "../modals/DistributorForm";
+import FlavorForm from "../modals/FlavorForm";
+import RawMaterialForm from "../modals/RawMaterialForm";
 import Toast from "../ui/Toast";
 import type { ModalType } from "../../lib/types";
+import type { RawMaterialCategory } from "../../lib/api/types";
+import { rawMaterialSavedMessage } from "../../lib/rawMaterials";
+
+/** How the raw material form should open; the other forms take no options. */
+interface ModalOptions {
+  /** category to preselect */
+  category?: RawMaterialCategory;
+  /** show the note that leads to the Add flavor form */
+  offerFlavor?: boolean;
+}
 
 interface ModalControls {
   /** opens one of the shared Quick Action forms */
-  open: (modal: Exclude<ModalType, null>) => void;
+  open: (modal: Exclude<ModalType, null>, options?: ModalOptions) => void;
 }
 
 const ModalContext = createContext<ModalControls | null>(null);
@@ -33,7 +45,7 @@ const ModalContext = createContext<ModalControls | null>(null);
  *
  * The forms live in the shell rather than in each page so that a single
  * instance is shared across routes — the dashboard's quick actions and the
- * "Add purchase" button on Inventory open the very same dialog.
+ * "Add purchase" button on Purchasing open the very same dialog.
  */
 export function useModals(): ModalControls {
   const ctx = useContext(ModalContext);
@@ -51,6 +63,7 @@ export function useModals(): ModalControls {
 export default function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState<ModalType>(null);
+  const [modalOptions, setModalOptions] = useState<ModalOptions>({});
   const [toast, setToast] = useState("");
 
   const closeModal = useCallback(() => setModal(null), []);
@@ -61,7 +74,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const controls = useMemo<ModalControls>(
-    () => ({ open: (m) => setModal(m) }),
+    () => ({
+      open: (m, options = {}) => {
+        setModal(m);
+        setModalOptions(options);
+      },
+    }),
     [],
   );
 
@@ -146,6 +164,22 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <DistributorForm
             onClose={closeModal}
             onSaved={(name) => save(`${name} added`)}
+          />
+        )}
+
+        {modal === "flavor" && (
+          <FlavorForm
+            onClose={closeModal}
+            onSaved={(name) => save(`${name} flavor added`)}
+          />
+        )}
+
+        {modal === "rawMaterial" && (
+          <RawMaterialForm
+            initialCategory={modalOptions.category}
+            onAddFlavor={modalOptions.offerFlavor ? () => controls.open("flavor") : undefined}
+            onClose={closeModal}
+            onSaved={(created) => save(rawMaterialSavedMessage(created))}
           />
         )}
 

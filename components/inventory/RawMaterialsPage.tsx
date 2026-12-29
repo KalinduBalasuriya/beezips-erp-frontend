@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { Boxes, Plus, Search } from "lucide-react";
 import { getApiLoadErrorMessage } from "../../lib/api/errors";
-import { filterInventory, INVENTORY_FILTERS, type InventoryFilter } from "../../lib/inventory";
+import {
+  filterInventory,
+  INVENTORY_FILTERS,
+  RAW_MATERIAL_CATEGORIES,
+  type InventoryFilter,
+} from "../../lib/inventory";
 import { C, FONT_BODY } from "../../lib/theme";
 import { useGetInventoryQuery } from "../../store/api/inventoryApi";
 import PageHeader from "../ui/PageHeader";
@@ -75,11 +80,17 @@ export default function InventoryPage() {
         }
         action={
           <button
-            onClick={() => open("purchase")}
+            onClick={() =>
+              open("rawMaterial", {
+                /* tabs that aren't a raw material category preselect nothing */
+                category: RAW_MATERIAL_CATEGORIES.find((c) => c === tab),
+                offerFlavor: true,
+              })
+            }
             className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
             style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
           >
-            <Plus size={15} aria-hidden /> Add purchase
+            <Plus size={15} aria-hidden /> Add inventory item
           </button>
         }
       />

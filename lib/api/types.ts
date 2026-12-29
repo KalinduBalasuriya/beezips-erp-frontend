@@ -13,6 +13,42 @@ export type RawMaterialUnit = "Kg" | "G" | "L" | "Ml" | "Pcs" | "Cylinder";
 export interface FlavorDto {
   id: number;
   name: string;
+  /** one fruit, or a blend of several; compare it case-insensitively */
+  type: "Single" | "Multi" | "SINGLE" | "MULTI";
+  /** the pulp and fruit behind it; null on multi-fruit flavors */
+  pulpRawMaterialId: number | null;
+  pulpName: string | null;
+  fruitRawMaterialId: number | null;
+  fruitName: string | null;
+  smallReorderLevel: number | null;
+  largeReorderLevel: number | null;
+}
+
+/** POST /flavors — a single-fruit flavor sends exactly one of `newFruit` and
+ *  `existingFruitRawMaterialId`; a multi-fruit one sends neither. */
+export interface CreateFlavorRequest {
+  name: string;
+  type: "Single" | "Multi";
+  /** creates the fruit and its pulp along with the flavor; levels are in kg */
+  newFruit?: {
+    fruitName?: string;
+    pulpName?: string;
+    fruitReorderLevel?: number | null;
+    pulpReorderLevel?: number | null;
+  };
+  existingFruitRawMaterialId?: number;
+  /** in bottles */
+  smallReorderLevel?: number | null;
+  largeReorderLevel?: number | null;
+}
+
+/** GET /raw-materials/pulps — every pulp, with what is in stock now. */
+export interface PulpDto {
+  id: number;
+  name: string;
+  fruitRawMaterialId: number | null;
+  fruitName: string | null;
+  inStockKg: number;
 }
 
 /** RawMaterialPurpose — which form a selectable list is for. Sent as the
@@ -208,12 +244,21 @@ export interface GetSpendingSummaryArgs {
   to: string;
 }
 
+/** One pulp that went into a multi-fruit flavor run. */
+export interface ProductionPulpRequest {
+  pulpRawMaterialId: number;
+  kg: number;
+}
+
 /** One flavor run within a production. */
 export interface CreateProductionBatchRequest {
   flavorId: number;
   smallQty: number;
   largeQty: number;
+  /** single-fruit flavors only; 0 for a multi-fruit one */
   usedFruitKg: number;
+  /** multi-fruit flavors only; empty for a single-fruit one */
+  pulps: ProductionPulpRequest[];
   notes?: string | null;
   rawMaterials: ProductionRawMaterialRequest[];
 }
@@ -894,6 +939,26 @@ export interface BottleMovementsDto {
 
 /** The categories a raw material can be moved between. */
 export type RawMaterialCategory = "Packaging" | "Ingredients" | "Fruits" | "Utilities";
+
+/** POST /raw-materials. A fruit must be in Kg and is created with its pulp. */
+export interface CreateRawMaterialRequest {
+  name: string;
+  unit: RawMaterialUnit;
+  inventoryCategory: RawMaterialCategory;
+  reorderLevel?: number | null;
+  /** fruits only; the API names the pulp after the fruit when left out */
+  pulpName?: string | null;
+  pulpReorderLevel?: number | null;
+}
+
+/** 201 response of POST /raw-materials; the pulp fields are null unless it is
+ *  a fruit. */
+export interface CreateRawMaterialResponse {
+  rawMaterialId: number;
+  name: string;
+  pulpRawMaterialId: number | null;
+  pulpName: string | null;
+}
 
 /** One stock line of GET /inventory. */
 export interface InventoryItemDto {

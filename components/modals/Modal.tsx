@@ -48,7 +48,12 @@ export default function Modal({
     /* move focus into the dialog so the keyboard and screen reader follow it */
     panelRef.current?.focus();
 
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      /* one dialog can open another on top of it; only the top one closes */
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] === panelRef.current) onClose();
+    };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";

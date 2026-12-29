@@ -13,6 +13,7 @@ import {
   Receipt,
   HandCoins,
   TrendingUp,
+  Settings,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavItem } from "./types";
@@ -62,4 +63,5 @@ export const NAV: NavItem[] = [
       },
     ],
   },
+  { label: "Settings", icon: Settings, href: ROUTES.settings },
 ];

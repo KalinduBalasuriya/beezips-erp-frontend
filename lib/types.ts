@@ -106,6 +106,8 @@ export type ModalType =
   | "expense"
   | "income"
   | "distributor"
+  | "flavor"
+  | "rawMaterial"
   | null;
 
 /** Inclusive ISO date range, e.g. month-to-date. */

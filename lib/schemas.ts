@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { toISODate } from "./period";
+import { RAW_MATERIAL_CATEGORIES } from "./inventory";
+import { RAW_MATERIAL_UNITS } from "./rawMaterials";
 import type { BottleSize, PaymentMethod } from "./types";
 
 /**
@@ -89,24 +91,46 @@ const SIZE_RULES = [
  */
 export const NOTES_MAX_LENGTH = 500;
 
+/* what every flavor row takes, whatever its type */
+const productionRowFields = {
+  flavorId: selectedId("Choose a flavor."),
+  largeBottles: optionalCount("Enter the large bottles produced."),
+  smallBottles: optionalCount("Enter the small bottles produced."),
+  materials: z.array(
+    z.object({
+      rawMaterialId: selectedId("Choose a raw material."),
+      quantity: positiveNumber("Enter the quantity used."),
+    }),
+  ),
+};
+
 export const productionSchema = z
   .object({
     date: businessDate,
     rows: z
       .array(
+        /* a single-fruit flavor is measured by its fruit kg, a multi-fruit one
+           by the kg of each pulp blended into it */
         z
-          .object({
-            flavorId: selectedId("Choose a flavor."),
-            kg: positiveNumber("Enter the fruit used, in kg."),
-            largeBottles: optionalCount("Enter the large bottles produced."),
-            smallBottles: optionalCount("Enter the small bottles produced."),
-            materials: z.array(
-              z.object({
-                rawMaterialId: selectedId("Choose a raw material."),
-                quantity: positiveNumber("Enter the quantity used."),
-              }),
-            ),
-          })
+          .discriminatedUnion("kind", [
+            z.object({
+              kind: z.literal("single"),
+              ...productionRowFields,
+              kg: positiveNumber("Enter the fruit used, in kg."),
+            }),
+            z.object({
+              kind: z.literal("multi"),
+              ...productionRowFields,
+              pulps: z
+                .array(
+                  z.object({
+                    pulpRawMaterialId: selectedId("Choose a pulp."),
+                    kg: positiveNumber("Enter the pulp used, in kg."),
+                  }),
+                )
+                .min(1, "Add at least one pulp."),
+            }),
+          ])
           .refine((row) => row.largeBottles > 0 || row.smallBottles > 0, {
             path: ["largeBottles"],
             message: "Enter the large or small bottles produced.",
@@ -144,6 +168,18 @@ export const productionSchema = z
           });
         }
         seenMaterials.add(m.rawMaterialId);
+      });
+
+      const seenPulps = new Set<number>();
+      (row.kind === "multi" ? row.pulps : []).forEach((p, pulpIndex) => {
+        if (seenPulps.has(p.pulpRawMaterialId)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, "pulps", pulpIndex, "pulpRawMaterialId"],
+            message: "This pulp is already listed for this flavor.",
+          });
+        }
+        seenPulps.add(p.pulpRawMaterialId);
       });
     });
   });
@@ -345,12 +381,12 @@ export const purchaseSchema = z
         /* the unit comes with the material (GET /raw-materials/selectable
            ?purpose=purchase), so a line only says which, how much and at what price */
         z.object({
-          rawMaterialId: selectedId("Choose a raw material."),
+          rawMaterialId: selectedId("Choose an item."),
           quantity: positiveNumber("Enter the quantity."),
           unitPrice: positiveNumber("Enter the unit price."),
         }),
       )
-      .min(1, "Add at least one material."),
+      .min(1, "Add at least one item."),
     notes: z.string().optional(),
   })
   .superRefine((purchase, ctx) => {
@@ -361,7 +397,7 @@ export const purchaseSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["items", index, "rawMaterialId"],
-          message: "This material is already listed — combine the lines.",
+          message: "This item is already listed — combine the lines.",
         });
       }
       seen.add(item.rawMaterialId);
@@ -554,6 +590,68 @@ export const distributorSchema = z.object({
 
 export type DistributorInput = z.input<typeof distributorSchema>;
 export type DistributorOutput = z.output<typeof distributorSchema>;
+
+/* ---------- Add flavor ---------- */
+
+/** A reorder level that may be left blank, meaning none is set. */
+const optionalLevel = (pattern: RegExp, message: string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => v === "" || pattern.test(v), message)
+    .transform((v) => (v === "" ? null : Number(v)));
+
+const bottleLevel = optionalLevel(/^[0-9]{1,9}$/, "Enter a whole number, 0 or more.");
+/* the precision stock is weighed to */
+const kgLevel = optionalLevel(
+  /^([0-9]{1,9}([.][0-9]{0,3})?|[.][0-9]{1,3})$/,
+  "Enter 0 or more, with up to 3 decimals.",
+);
+
+const nameUpTo = (max: number, required: string) =>
+  requiredText(required).max(max, `Use ${max} characters or fewer.`);
+
+/* what every flavor takes, whatever its kind */
+const flavorFields = {
+  name: nameUpTo(50, "Enter the flavor name."),
+  smallReorderLevel: bottleLevel,
+  largeReorderLevel: bottleLevel,
+};
+
+/** `kind` is the form's two choices in one: a single fruit that is new or
+ *  already in stock, or a blend. Fields of the other kinds are ignored. */
+export const flavorSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("newFruit"),
+    ...flavorFields,
+    fruitName: nameUpTo(100, "Enter the fruit name."),
+    pulpName: nameUpTo(100, "Enter the pulp name."),
+    fruitReorderLevel: kgLevel,
+    pulpReorderLevel: kgLevel,
+  }),
+  z.object({
+    kind: z.literal("existingFruit"),
+    ...flavorFields,
+    fruitId: selectedId("Choose a fruit."),
+  }),
+  z.object({ kind: z.literal("multi"), ...flavorFields }),
+]);
+
+export type FlavorOutput = z.output<typeof flavorSchema>;
+
+/* ---------- Add raw material ---------- */
+
+export const rawMaterialSchema = z.object({
+  name: nameUpTo(100, "Enter the name."),
+  category: z.enum(RAW_MATERIAL_CATEGORIES, "Choose a category."),
+  unit: z.enum(RAW_MATERIAL_UNITS, "Choose a unit."),
+  reorderLevel: kgLevel,
+  /* only a fruit has these; the form leaves them blank otherwise */
+  pulpName: z.string().trim().max(100, "Use 100 characters or fewer."),
+  pulpReorderLevel: kgLevel,
+});
+
+export type RawMaterialOutput = z.output<typeof rawMaterialSchema>;
 
 /* ---------- turning a ZodError into something a form can render ---------- */
 
