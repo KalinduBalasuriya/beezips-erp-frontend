@@ -12,6 +12,11 @@ interface ModalProps {
   onClose: () => void;
   onSubmit: () => void;
   submitLabel: string;
+  /** a save is in flight: the primary action is disabled and says so, so a
+   *  second tap cannot record the same thing twice */
+  submitting?: boolean;
+  /** the form cannot be submitted yet, e.g. its options are still loading */
+  submitDisabled?: boolean;
   children: ReactNode;
 }
 
@@ -30,6 +35,8 @@ export default function Modal({
   onClose,
   onSubmit,
   submitLabel,
+  submitting = false,
+  submitDisabled = false,
   children,
 }: ModalProps) {
   const titleId = useId();
@@ -41,7 +48,12 @@ export default function Modal({
     /* move focus into the dialog so the keyboard and screen reader follow it */
     panelRef.current?.focus();
 
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      /* one dialog can open another on top of it; only the top one closes */
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] === panelRef.current) onClose();
+    };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -133,7 +145,7 @@ export default function Modal({
         >
           <button
             onClick={onClose}
-            className="flex-1 sm:flex-none px-4 py-2 min-h-10 rounded-lg text-[13px] font-medium transition-colors hover:bg-black/5 sm:min-h-11 sm:text-sm"
+            className="flex-1 sm:flex-none px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 rounded-lg text-[13px] font-medium transition-colors hover:bg-black/5 sm:text-sm"
             style={{
               fontFamily: FONT_BODY,
               color: C.ink700,
@@ -144,14 +156,16 @@ export default function Modal({
           </button>
           <button
             onClick={onSubmit}
-            className="flex-1 sm:flex-none px-4 py-2 min-h-10 rounded-lg text-[13px] font-semibold transition-transform active:scale-[0.98] sm:min-h-11 sm:text-sm"
+            disabled={submitting || submitDisabled}
+            aria-busy={submitting}
+            className="flex-1 sm:flex-none px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 rounded-lg text-[13px] font-semibold transition-transform active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100 sm:text-sm"
             style={{
               fontFamily: FONT_BODY,
               color: C.ink900,
               background: C.brand,
             }}
           >
-            {submitLabel}
+            {submitting ? "Saving…" : submitLabel}
           </button>
         </div>
       </div>

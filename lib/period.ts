@@ -1,3 +1,4 @@
+import { shortDate } from "./format";
 import type { DateRange } from "./types";
 
 /**
@@ -18,6 +19,24 @@ export function toISODate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Today's business date in Sri Lanka, whatever timezone the browser is in. */
+export function todayInColombo(): string {
+  /* en-CA formats a date as yyyy-mm-dd */
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+}
+
+/** e.g. "24 Dec", or "24 Dec 2025" outside the current year. */
+export function dateText(iso: string): string {
+  const year = iso.slice(0, 4);
+  return year === todayInColombo().slice(0, 4) ? shortDate(iso) : `${shortDate(iso)} ${year}`;
+}
+
+/** The 1st of this month through today, by the calendar in Sri Lanka. */
+export function monthToDateInColombo(): DateRange {
+  const today = todayInColombo();
+  return { start: `${today.slice(0, 8)}01`, end: today };
+}
+
 /**
  * The dashboard reporting period: the first day of the current month through
  * today, inclusive.
@@ -30,24 +49,48 @@ export function monthToDate(today: Date = new Date()): DateRange {
   return { start: toISODate(start), end: toISODate(today) };
 }
 
-/** True when an ISO business date falls inside the range, both ends inclusive. */
-export function isWithin(date: string, range: DateRange): boolean {
-  return date >= range.start && date <= range.end;
-}
-
-/** Sums `amount` over the records whose `date` falls in the range. */
-export function sumInPeriod<T extends { date: string }>(
-  records: readonly T[],
-  range: DateRange,
-  amount: (record: T) => number,
-): number {
-  return records.reduce((total, r) => (isWithin(r.date, range) ? total + amount(r) : total), 0);
-}
-
 /** Human label for a range, e.g. "1 – 24 Aug". Used as stat-card subtext. */
 export function periodLabel(range: DateRange): string {
   const start = new Date(`${range.start}T00:00:00`);
   const end = new Date(`${range.end}T00:00:00`);
   const month = end.toLocaleDateString("en-GB", { month: "short" });
   return `${start.getDate()} – ${end.getDate()} ${month}`;
+}
+
+/** A calendar month, `month` 0-based as in `Date` (0 = January). */
+export interface CalendarMonth {
+  year: number;
+  month: number;
+}
+
+/** The month `today` falls in. */
+export function currentMonth(today: Date = new Date()): CalendarMonth {
+  return { year: today.getFullYear(), month: today.getMonth() };
+}
+
+/** The month `delta` months away, rolling over year ends. */
+export function shiftMonth({ year, month }: CalendarMonth, delta: number): CalendarMonth {
+  const d = new Date(year, month + delta, 1);
+  return { year: d.getFullYear(), month: d.getMonth() };
+}
+
+/** Negative, zero or positive as `a` is before, the same as, or after `b`. */
+export function compareMonths(a: CalendarMonth, b: CalendarMonth): number {
+  return a.year - b.year || a.month - b.month;
+}
+
+/** The whole month, first day to last, e.g. 2026-12-01 → 2026-12-31. */
+export function monthRange({ year, month }: CalendarMonth): DateRange {
+  return {
+    start: toISODate(new Date(year, month, 1)),
+    end: toISODate(new Date(year, month + 1, 0)),
+  };
+}
+
+/** e.g. "December 2026", or "Dec 2026" when `short`. */
+export function monthLabel({ year, month }: CalendarMonth, short = false): string {
+  return new Date(year, month, 1).toLocaleDateString("en-GB", {
+    month: short ? "short" : "long",
+    year: "numeric",
+  });
 }

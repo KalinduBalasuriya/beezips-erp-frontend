@@ -1,20 +1,41 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { C, FONT_BODY } from "../../lib/theme";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import PurchaseForm from "../modals/PurchaseForm";
 import ProductionForm from "../modals/ProductionForm";
+import PulpExtractionForm from "../modals/PulpExtractionForm";
+import IssueStockForm from "../modals/IssueStockForm";
 import ExpenseForm from "../modals/ExpenseForm";
 import IncomeForm from "../modals/IncomeForm";
+import DistributorForm from "../modals/DistributorForm";
+import FlavorForm from "../modals/FlavorForm";
+import RawMaterialForm from "../modals/RawMaterialForm";
 import Toast from "../ui/Toast";
 import type { ModalType } from "../../lib/types";
+import type { RawMaterialCategory } from "../../lib/api/types";
+import { rawMaterialSavedMessage } from "../../lib/rawMaterials";
+
+/** How the raw material form should open; the other forms take no options. */
+interface ModalOptions {
+  /** category to preselect */
+  category?: RawMaterialCategory;
+  /** show the note that leads to the Add flavor form */
+  offerFlavor?: boolean;
+}
 
 interface ModalControls {
   /** opens one of the shared Quick Action forms */
-  open: (modal: Exclude<ModalType, null>) => void;
+  open: (modal: Exclude<ModalType, null>, options?: ModalOptions) => void;
 }
 
 const ModalContext = createContext<ModalControls | null>(null);
@@ -24,7 +45,7 @@ const ModalContext = createContext<ModalControls | null>(null);
  *
  * The forms live in the shell rather than in each page so that a single
  * instance is shared across routes — the dashboard's quick actions and the
- * "Add purchase" button on Inventory open the very same dialog.
+ * "Add purchase" button on Purchasing open the very same dialog.
  */
 export function useModals(): ModalControls {
   const ctx = useContext(ModalContext);
@@ -42,6 +63,7 @@ export function useModals(): ModalControls {
 export default function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState<ModalType>(null);
+  const [modalOptions, setModalOptions] = useState<ModalOptions>({});
   const [toast, setToast] = useState("");
 
   const closeModal = useCallback(() => setModal(null), []);
@@ -51,11 +73,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
     setTimeout(() => setToast(""), 2600);
   }, []);
 
-  const controls = useMemo<ModalControls>(() => ({ open: (m) => setModal(m) }), []);
+  const controls = useMemo<ModalControls>(
+    () => ({
+      open: (m, options = {}) => {
+        setModal(m);
+        setModalOptions(options);
+      },
+    }),
+    [],
+  );
 
   return (
     <ModalContext.Provider value={controls}>
-      <div style={{ background: C.surface, minHeight: "100vh", fontFamily: FONT_BODY }}>
+      <div
+        style={{
+          background: C.surface,
+          minHeight: "100vh",
+          fontFamily: FONT_BODY,
+        }}
+      >
         <div className="flex">
           <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 
@@ -65,17 +101,86 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </main>
         </div>
 
-        {modal === "purchase" && (
-          <PurchaseForm onClose={closeModal} onSaved={() => save("Purchase saved and stock updated")} />
+        {(modal === "purchase" || modal === "fixedAsset") && (
+          <PurchaseForm
+            initialKind={modal === "fixedAsset" ? "fixedAsset" : "rawMaterial"}
+            onClose={closeModal}
+            onSaved={(kind) =>
+              save(
+                kind === "fixedAsset"
+                  ? "Machinery & equipment purchase saved"
+                  : "Purchase saved and stock updated",
+              )
+            }
+          />
         )}
         {modal === "production" && (
-          <ProductionForm onClose={closeModal} onSaved={() => save("Production batch saved")} />
+          <ProductionForm
+            onClose={closeModal}
+            onSaved={() => save("Production batch saved")}
+          />
+        )}
+        {modal === "pulpExtraction" && (
+          <PulpExtractionForm
+            onClose={closeModal}
+            onSaved={(result) =>
+              save(
+                `Pulp saved · ${result.pulpUnitCost.toLocaleString("en-LK", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}Rs per kg`,
+              )
+            }
+          />
+        )}
+        {modal === "issue" && (
+          <IssueStockForm
+            onClose={closeModal}
+            onSaved={(result) =>
+              save(`Stock issued · ${result.totalAmount.toLocaleString("en-LK", {
+                maximumFractionDigits: 2,
+              })}Rs`)
+            }
+          />
         )}
         {modal === "expense" && (
-          <ExpenseForm onClose={closeModal} onSaved={() => save("Expense recorded")} />
+          <ExpenseForm
+            onClose={closeModal}
+            onSaved={() => save("Expense recorded")}
+          />
         )}
         {modal === "income" && (
-          <IncomeForm onClose={closeModal} onSaved={() => save("Payment recorded")} />
+          <IncomeForm
+            onClose={closeModal}
+            onSaved={(result) =>
+              save(`Payment recorded · ${result.totalCredit.toLocaleString("en-LK", {
+                maximumFractionDigits: 2,
+              })}Rs credited`)
+            }
+          />
+        )}
+
+        {modal === "distributor" && (
+          <DistributorForm
+            onClose={closeModal}
+            onSaved={(name) => save(`${name} added`)}
+          />
+        )}
+
+        {modal === "flavor" && (
+          <FlavorForm
+            onClose={closeModal}
+            onSaved={(name) => save(`${name} flavor added`)}
+          />
+        )}
+
+        {modal === "rawMaterial" && (
+          <RawMaterialForm
+            initialCategory={modalOptions.category}
+            onAddFlavor={modalOptions.offerFlavor ? () => controls.open("flavor") : undefined}
+            onClose={closeModal}
+            onSaved={(created) => save(rawMaterialSavedMessage(created))}
+          />
         )}
 
         <Toast message={toast} />

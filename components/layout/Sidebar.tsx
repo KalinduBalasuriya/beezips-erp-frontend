@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Settings, Droplets, X, ChevronDown } from "lucide-react";
-import { NAV } from "../../data/mockData";
+import { X, ChevronDown } from "lucide-react";
+import { NAV } from "../../lib/navigation";
 import { isRouteActive } from "../../lib/routes";
-import { C, FONT_HEAD, FONT_BODY, hexClip } from "../../lib/theme";
+import { C, FONT_HEAD, FONT_BODY } from "../../lib/theme";
 import type { NavItem } from "../../lib/types";
 
 interface SidebarProps {
@@ -19,6 +20,14 @@ interface SidebarProps {
 function isActive(item: NavItem, pathname: string): boolean {
   if (item.href && isRouteActive(pathname, item.href)) return true;
   return (item.children ?? []).some((child) => child.href && isRouteActive(pathname, child.href));
+}
+
+/** The one child to highlight. Sales overview's route is also the start of
+ *  Bottle movements' route, so the longest match wins. */
+function activeChild(item: NavItem, pathname: string): NavItem | undefined {
+  return (item.children ?? [])
+    .filter((child) => child.href && isRouteActive(pathname, child.href))
+    .sort((a, b) => (b.href ?? "").length - (a.href ?? "").length)[0];
 }
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
@@ -78,17 +87,14 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           fixed inset-y-0 left-0 z-50 w-68 max-w-[85vw] flex flex-col
           transform transition-transform duration-200 ease-out
           ${open ? "translate-x-0" : "-translate-x-full"}
-          lg:static lg:z-auto lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:transition-none
+          lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:z-auto lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:transition-none
         `}
         style={{ background: C.ink900, minHeight: "100vh" }}
       >
         <div className="flex items-center gap-3 px-5 pt-6 pb-5 sm:px-6 sm:pt-7 sm:pb-6">
-          <div
-            style={{ ...hexClip, background: C.brand, width: 38, height: 38 }}
-            className="flex items-center justify-center shrink-0"
-          >
-            <Droplets size={18} color={C.ink900} strokeWidth={2.4} />
-          </div>
+          {/* decorative: the name is written next to it. Already small, so
+              there is nothing for the image optimizer to do. */}
+          <Image src="/logo.png" alt="" width={42} height={42} unoptimized className="shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="text-base font-bold leading-none" style={{ fontFamily: FONT_HEAD, color: "#fff" }}>
               Beezips
@@ -106,12 +112,13 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] space-y-1">
           {NAV.map((item) => {
             const active = isActive(item, pathname);
 
             if (item.children) {
               const isOpen = isExpanded(item);
+              const current = activeChild(item, pathname);
               return (
                 <div key={item.label}>
                   <button
@@ -139,7 +146,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                   {isOpen && (
                     <div className="mt-1 space-y-1 pl-4">
                       {item.children.map((child) => {
-                        const childActive = !!child.href && isRouteActive(pathname, child.href);
+                        const childActive = child === current;
                         return (
                           <Link
                             key={child.label}
@@ -176,12 +183,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           })}
         </nav>
 
-        <div className="px-3 pb-6 safe-b">
-          <button className={`${rowClass} font-medium`} style={{ fontFamily: FONT_BODY, color: C.ink400 }}>
-            <Settings size={17} className="shrink-0" />
-            Settings
-          </button>
-        </div>
       </aside>
     </>
   );
