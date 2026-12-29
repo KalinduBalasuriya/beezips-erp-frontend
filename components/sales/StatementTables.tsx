@@ -13,7 +13,7 @@ import { money, qty as fmtQty, shortDate, unitMoney, EMPTY_VALUE } from "../../l
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import AccountBadge from "../distributors/AccountBadge";
 import FlavorQuantity from "./FlavorQuantity";
-import PricedBottles, { MutedPair } from "./PricedBottles";
+import PricedBottles, { ReturnKindCounts, ReturnKindValues } from "./PricedBottles";
 
 interface Column {
   header: string;
@@ -403,13 +403,12 @@ const bottlesOf = (entry: StatementEntryDto, size: "Large" | "Small") =>
     : { issued: entry.issuedSmall, unsold: entry.unsoldSmall, expired: entry.expiredSmall };
 
 /** Bottles moved at one size, opening to the flavors behind the figure on
- *  hover or tap. A return holding both kinds keeps them apart. */
+ *  hover or tap. A return says how many were unsold and how many expired. */
 function BottleCount({ entry, size }: { entry: StatementEntryDto; size: "Large" | "Small" }) {
   const { issued, unsold, expired } = bottlesOf(entry, size);
   const count = issued + unsold + expired;
   if (count === 0) return dash;
 
-  const mixed = unsold > 0 && expired > 0;
   return (
     <>
       {/* a click here is for the breakdown, not for opening the table row */}
@@ -419,10 +418,10 @@ function BottleCount({ entry, size }: { entry: StatementEntryDto; size: "Large" 
           size={size}
           count={count}
           noun={entry.type === "Issue" ? "bottles issued" : "bottles returned"}
-          splitKinds={mixed}
+          splitKinds={entry.type !== "Issue"}
         />
       </div>
-      {mixed && muted(`${fmtQty(unsold)} unsold · ${fmtQty(expired)} expired`)}
+      <ReturnKindCounts unsold={unsold} expired={expired} />
     </>
   );
 }
@@ -455,7 +454,7 @@ const BOTTLE_COLUMNS: Column[] = [
       ) : (
         <>
           {figure(money(e.unsoldReturned + e.expiredReturned), C.danger)}
-          {muted(`Unsold ${money(e.unsoldReturned)} · Expired ${money(e.expiredReturned)}`)}
+          <ReturnKindValues unsold={e.unsoldReturned} expired={e.expiredReturned} />
         </>
       ),
   },
@@ -601,12 +600,7 @@ const statementColumns = (t: DistributorStatementDto["totals"]): Column[] => [
     cell: (e) => (
       <>
         {signed("−", returnedValue(e), C.danger)}
-        {e.unsoldReturned > 0 && e.expiredReturned > 0 && (
-          <MutedPair
-            first={`Unsold ${money(e.unsoldReturned)}`}
-            second={`Expired ${money(e.expiredReturned)}`}
-          />
-        )}
+        <ReturnKindValues unsold={e.unsoldReturned} expired={e.expiredReturned} />
       </>
     ),
     isEmpty: (e) => returnedValue(e) === 0,

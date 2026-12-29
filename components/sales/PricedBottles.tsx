@@ -1,22 +1,49 @@
-import { qty as fmtQty, unitMoney, EMPTY_VALUE } from "../../lib/format";
+import { Fragment } from "react";
+import { money, qty as fmtQty, unitMoney, EMPTY_VALUE } from "../../lib/format";
 import { C, FONT_MONO } from "../../lib/theme";
 import HoverBreakdown from "../ui/HoverBreakdown";
 
-/** A muted line of two parts, which in a narrow column breaks only between them. */
-export function MutedPair({
-  first,
-  second,
-  className = "mt-0.5",
-}: {
-  first: string;
-  second: string;
-  className?: string;
-}) {
+/** The kinds of bottle in a return, e.g. ["30 unsold", "10 expired"]. A kind
+ *  with none is left out, so a return of one kind still says which it was. */
+const kindCounts = (unsold: number, expired: number): string[] => [
+  ...(unsold > 0 ? [`${fmtQty(unsold)} unsold`] : []),
+  ...(expired > 0 ? [`${fmtQty(expired)} expired`] : []),
+];
+
+/** Muted parts on one line, which in a narrow column breaks only between them. */
+function MutedParts({ parts, className }: { parts: string[]; className: string }) {
+  if (parts.length === 0) return null;
   return (
     <span className={`block text-[11px] ${className}`} style={{ color: C.ink400 }}>
-      <span className="whitespace-nowrap">{first} ·</span>{" "}
-      <span className="whitespace-nowrap">{second}</span>
+      {parts.map((part, i) => (
+        <Fragment key={part}>
+          {i > 0 && " "}
+          <span className="whitespace-nowrap">
+            {part}
+            {i < parts.length - 1 && " ·"}
+          </span>
+        </Fragment>
+      ))}
     </span>
+  );
+}
+
+/** How many returned bottles were unsold and how many expired. */
+export function ReturnKindCounts({ unsold, expired }: { unsold: number; expired: number }) {
+  /* the margin keeps it clear of the underline on the figure above */
+  return <MutedParts parts={kindCounts(unsold, expired)} className="mt-1.5" />;
+}
+
+/** What the unsold and the expired bottles of a return were worth. */
+export function ReturnKindValues({ unsold, expired }: { unsold: number; expired: number }) {
+  return (
+    <MutedParts
+      parts={[
+        ...(unsold > 0 ? [`Unsold ${money(unsold)}`] : []),
+        ...(expired > 0 ? [`Expired ${money(expired)}`] : []),
+      ]}
+      className="mt-0.5"
+    />
   );
 }
 
@@ -37,8 +64,8 @@ interface PricedBottlesProps {
 
 /**
  * Bottles moved at one size, over their unit price, opening to the flavors
- * behind the figure on hover or tap. Unsold and expired bottles are kept apart
- * when a return holds both.
+ * behind the figure on hover or tap. A return says whether its bottles were
+ * unsold or expired, and how many of each when it holds both.
  */
 export default function PricedBottles({
   size,
@@ -76,10 +103,7 @@ export default function PricedBottles({
           rows={byFlavor.map((f) => ({
             label: f.flavorName,
             value: fmtQty(f.quantity),
-            note:
-              f.unsold > 0 && f.expired > 0
-                ? `${fmtQty(f.unsold)} unsold · ${fmtQty(f.expired)} expired`
-                : undefined,
+            note: kindCounts(f.unsold, f.expired).join(" · ") || undefined,
           }))}
           total={fmtQty(quantity)}
           ariaLabel={`${fmtQty(quantity)} ${size.toLowerCase()} ${noun}. Show breakdown by flavor`}
@@ -90,14 +114,7 @@ export default function PricedBottles({
           }`}
         />
       </div>
-      {/* clear of the underline above it */}
-      {unsold > 0 && expired > 0 && (
-        <MutedPair
-          first={`${fmtQty(unsold)} unsold`}
-          second={`${fmtQty(expired)} expired`}
-          className="mt-1.5"
-        />
-      )}
+      <ReturnKindCounts unsold={unsold} expired={expired} />
     </>
   );
 }

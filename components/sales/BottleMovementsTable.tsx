@@ -6,7 +6,7 @@ import { dateText } from "../../lib/period";
 import { distributorIdRoute } from "../../lib/routes";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import NotesIcon from "../ui/NotesIcon";
-import PricedBottles, { MutedPair } from "./PricedBottles";
+import PricedBottles, { ReturnKindValues } from "./PricedBottles";
 
 /** Green going out, red coming back — and never colour alone: each row also
  *  says which way it went, for anyone who cannot tell the two hues apart. */
@@ -66,7 +66,7 @@ function BottlesCell({ movement: m, size }: { movement: BottleMovementDto; size:
   );
 }
 
-/** What the movement was worth, with a return's two kinds under it. */
+/** What the movement was worth, with a return's kinds under it. */
 function ValueCell({ movement: m }: { movement: BottleMovementDto }) {
   const issued = m.type === "Issued";
   return (
@@ -77,12 +77,7 @@ function ValueCell({ movement: m }: { movement: BottleMovementDto }) {
       >
         {money(issued ? m.stockValue : m.returnedValue)}
       </span>
-      {!issued && m.unsoldValue > 0 && m.expiredValue > 0 && (
-        <MutedPair
-          first={`Unsold ${money(m.unsoldValue)}`}
-          second={`Expired ${money(m.expiredValue)}`}
-        />
-      )}
+      {!issued && <ReturnKindValues unsold={m.unsoldValue} expired={m.expiredValue} />}
     </>
   );
 }
