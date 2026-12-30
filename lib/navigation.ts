@@ -13,13 +13,14 @@ import {
   Receipt,
   HandCoins,
   TrendingUp,
+  Calculator,
   Settings,
 } from "lucide-react";
 import { ROUTES } from "./routes";
 import type { NavItem } from "./types";
 
 /* Finance is a collapsible group; its children are the only place Spendings,
-   Income and Profit & Loss appear in the nav (spec §4). */
+   Income, Profit & Loss and Bottle costs appear in the nav (spec §4). */
 export const NAV: NavItem[] = [
   { label: "Dashboard", icon: LayoutDashboard, href: ROUTES.dashboard },
   { label: "Purchasing", icon: ShoppingCart, href: ROUTES.purchasing },
@@ -49,6 +50,7 @@ export const NAV: NavItem[] = [
         icon: TrendingUp,
         href: ROUTES.financeProfitLoss,
       },
+      { label: "Bottle costs", icon: Calculator, href: ROUTES.financeBottleCosts },
     ],
   },
   {

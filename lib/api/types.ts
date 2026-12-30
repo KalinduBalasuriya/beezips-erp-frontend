@@ -1020,6 +1020,51 @@ export interface DistributorHoldingsDto {
   distributors: DistributorHoldingDto[];
 }
 
+/** One flavor and size of GET /bottle-costs. Money is per bottle. */
+export interface BottleCostRowDto {
+  flavorId: number;
+  flavorName: string;
+  flavorType: "Single" | "Multi" | "SINGLE" | "MULTI";
+  bottleSize: ApiBottleSize;
+  volumeMl: number;
+  /** materials + bottle + lid + label, from the latest production */
+  latestProductionCost: number | null;
+  /** ISO yyyy-mm-dd */
+  latestProductionDate: string | null;
+  /** average cost of the bottles in stock now */
+  stockOnHandCost: number | null;
+  inStock: number;
+  /** null when overheads couldn't be calculated */
+  overheadPerBottle: number | null;
+  /** production cost + overheads */
+  fullCost: number | null;
+  /** fullCost ÷ (1 − target margin) */
+  suggestedPrice: number | null;
+  lastIssuePrice: number | null;
+  /** ISO yyyy-mm-dd */
+  lastIssueDate: string | null;
+  /** lastIssuePrice − fullCost */
+  profitPerBottle: number | null;
+  /** profit ÷ lastIssuePrice × 100 */
+  marginPercent: number | null;
+  status: "Loss" | "Below target" | "On target" | "No price yet" | "No cost yet";
+}
+
+/** Response of GET /bottle-costs. */
+export interface BottleCostsDto {
+  targetMarginPercent: number;
+  /** ISO yyyy-mm-dd */
+  overheadPeriodFrom: string;
+  overheadPeriodTo: string;
+  totalOverheads: number;
+  totalLitresProduced: number;
+  /** null when nothing was produced in the period */
+  overheadPerLitre: number | null;
+  /** how the overheads were worked out; not always sent */
+  overheadBasis?: string | null;
+  rows: BottleCostRowDto[];
+}
+
 /** RFC 7807 problem details, as returned by the API's exception handler.
  *  `errors` is a list of messages for a validation failure (400). */
 export interface ProblemDetails {

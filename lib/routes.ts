@@ -15,6 +15,7 @@ export const ROUTES = {
   financeSpendings: "/finance/spendings",
   financeIncome: "/finance/income",
   financeProfitLoss: "/finance/profit-loss",
+  financeBottleCosts: "/finance/bottle-costs",
   reports: "/reports",
   reportsReturnedBottles: "/reports/returned-bottles",
   settings: "/settings",
