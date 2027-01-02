@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Citrus } from "lucide-react";
 import { flavorSchema, validate, type FormIssues } from "../../lib/schemas";
 import { defaultFruitNames, toCreateFlavorRequest, unusedFruits } from "../../lib/flavor";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
 import { C, FONT_BODY } from "../../lib/theme";
 import { useCreateFlavorMutation, useGetFlavorsQuery } from "../../store/api/flavorsApi";
 import { useGetInventoryQuery } from "../../store/api/inventoryApi";
@@ -233,7 +233,7 @@ export default function FlavorForm({ onClose, onSaved }: FlavorFormProps) {
               <HelpText>Uses this fruit&apos;s pulp.</HelpText>
               {fruits === null ? (
                 inventoryQuery.isError || flavorsQuery.isError ? (
-                  <ErrorState message="Could not load fruits." onRetry={retryFruits} />
+                  <ErrorState message={getApiLoadErrorMessage(inventoryQuery.error ?? flavorsQuery.error, "Could not load fruits.")} onRetry={retryFruits} />
                 ) : (
                   <Skeleton className="h-10 w-full mb-3 sm:mb-4" />
                 )

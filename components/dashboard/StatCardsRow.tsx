@@ -10,6 +10,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { getApiLoadErrorMessage } from "../../lib/api/errors";
+import { COSTS_HIDDEN_NOTE, usePermissions } from "../../lib/auth/permissions";
 import type { SizeCountDto } from "../../lib/api/types";
 import { EMPTY_VALUE, money, qty as fmtQty } from "../../lib/format";
 import { periodLabel } from "../../lib/period";
@@ -76,6 +77,7 @@ function SizeFigures({ count, what }: { count: SizeCountDto; what: string }) {
  * pages (spec §10, §36).
  */
 export default function StatCardsRow() {
+  const { canViewCosts } = usePermissions();
   const { data, error, isError, isFetching, refetch } = useGetDashboardSummaryQuery();
 
   const failed = isError && !isFetching;
@@ -90,14 +92,19 @@ export default function StatCardsRow() {
 
   /* null reads as loading in StatCard; a failed load shows a dash, never a 0 */
   const missing = failed ? EMPTY_VALUE : null;
-  const amount = (value: number | undefined) =>
+  const amount = (value: number | null | undefined) =>
     value === undefined ? missing : money(value);
   const bottles = (count: SizeCountDto | undefined, what: string) =>
     count ? <SizeFigures count={count} what={what} /> : missing;
   const bottlesSub = (count: SizeCountDto | undefined, when: string | undefined) =>
     count ? `${fmtQty(count.total)} total · ${when}` : undefined;
 
-  const profitable = (summary?.profitOrLoss ?? 0) >= 0;
+  /* the API sends null for a figure this user may not see; money() dashes it */
+  const hiddenNote = (value: number | null | undefined) =>
+    value === null ? COSTS_HIDDEN_NOTE : undefined;
+
+  const profitOrLoss = summary?.profitOrLoss ?? null;
+  const profitable = profitOrLoss !== null && profitOrLoss >= 0;
 
   return (
     <>
@@ -167,7 +174,8 @@ export default function StatCardsRow() {
           value={amount(summary?.spendings)}
           loading={loading}
           sub={range}
-          viewAllHref={ROUTES.financeSpendings}
+          note={hiddenNote(summary?.spendings)}
+          viewAllHref={canViewCosts ? ROUTES.financeSpendings : undefined}
           viewAllLabel="View all spendings"
         />
         <StatCard
@@ -177,10 +185,11 @@ export default function StatCardsRow() {
           loading={loading}
           /* the pill names the outcome, so the meaning is not carried by colour
              alone, and unlike `sub` it stays visible on a phone */
-          trend={summary ? (profitable ? "Profit" : "Loss") : undefined}
+          trend={profitOrLoss !== null ? (profitable ? "Profit" : "Loss") : undefined}
           trendUp={profitable}
           sub={range}
-          viewAllHref={ROUTES.financeProfitLoss}
+          note={hiddenNote(summary?.profitOrLoss)}
+          viewAllHref={canViewCosts ? ROUTES.financeProfitLoss : undefined}
           viewAllLabel="View profit and loss"
         />
       </div>

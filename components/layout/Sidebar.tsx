@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, ChevronDown } from "lucide-react";
-import { NAV } from "../../lib/navigation";
+import { usePermissions } from "../../lib/auth/permissions";
+import { visibleNav } from "../../lib/navigation";
 import { isRouteActive } from "../../lib/routes";
 import { C, FONT_HEAD, FONT_BODY } from "../../lib/theme";
 import type { NavItem } from "../../lib/types";
@@ -32,6 +33,7 @@ function activeChild(item: NavItem, pathname: string): NavItem | undefined {
 
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const items = visibleNav(usePermissions());
 
   /* Expansion is derived from the URL, not stored: a group is open whenever it
      owns the current route, so landing on /finance/income from a dashboard
@@ -113,7 +115,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 pb-[calc(1.5rem_+_env(safe-area-inset-bottom))] space-y-1">
-          {NAV.map((item) => {
+          {items.map((item) => {
             const active = isActive(item, pathname);
 
             if (item.children) {

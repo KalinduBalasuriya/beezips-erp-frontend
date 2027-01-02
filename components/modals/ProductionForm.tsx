@@ -244,7 +244,7 @@ export default function ProductionForm({
         </div>
       ) : optionsFailed ? (
         <ErrorState
-          message="Could not load flavors and materials."
+          message={getApiLoadErrorMessage(flavorsQuery.error ?? materialsQuery.error, "Could not load flavors and materials.")}
           onRetry={retryOptions}
         />
       ) : flavors.length === 0 ? (
@@ -418,7 +418,7 @@ export default function ProductionForm({
                         <Skeleton className="h-10 w-full" />
                       ) : !pulpsQuery.data ? (
                         <ErrorState
-                          message="Could not load pulps."
+                          message={getApiLoadErrorMessage(pulpsQuery.error, "Could not load pulps.")}
                           onRetry={() => pulpsQuery.refetch()}
                         />
                       ) : pulpOptions.length === 0 ? (

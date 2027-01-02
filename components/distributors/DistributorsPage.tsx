@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Users, ChevronRight } from "lucide-react";
 import { distributorIdRoute } from "../../lib/routes";
+import { getApiLoadErrorMessage } from "../../lib/api/errors";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetDistributorsQuery } from "../../store/api/distributorsApi";
 import PageHeader from "../ui/PageHeader";
@@ -23,7 +24,7 @@ function InactiveTag() {
 }
 
 export default function DistributorsPage() {
-  const { data, isLoading, isError, isFetching, refetch } = useGetDistributorsQuery();
+  const { data, isLoading, isError, isFetching, error, refetch } = useGetDistributorsQuery();
 
   const rows = data ?? [];
   const owing = rows.filter((d) => d.status === "Due").length;
@@ -48,7 +49,7 @@ export default function DistributorsPage() {
           <Skeleton className="h-16 w-full" />
         </div>
       ) : isError && !isFetching ? (
-        <ErrorState message="Could not load distributors." onRetry={() => refetch()} />
+        <ErrorState message={getApiLoadErrorMessage(error, "Could not load distributors.")} onRetry={() => refetch()} />
       ) : rows.length === 0 ? (
         <EmptyState message="No distributors yet." />
       ) : (

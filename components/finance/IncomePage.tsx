@@ -56,7 +56,7 @@ function IncomeDetails({ income }: { income: IncomeListItemDto }) {
 
 /** Money actually received from distributors, one row per income. */
 export default function IncomePage() {
-  const { open } = useModals();
+  const { open, canOpen } = useModals();
   const [monthOnly, setMonthOnly] = useState(true);
   const [page, setPage] = useState(1);
   const [openIds, setOpenIds] = useState<number[]>([]);
@@ -103,13 +103,15 @@ export default function IncomePage() {
           `${money(incomes.totalCollected)} collected across ${incomes.count} ${incomes.count === 1 ? "payment" : "payments"} · ${monthOnly ? "this month" : "all time"}`
         }
         action={
-          <button
-            onClick={() => open("income")}
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
-            style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
-          >
-            <Plus size={15} aria-hidden /> Record payment
-          </button>
+          canOpen("income") && (
+            <button
+              onClick={() => open("income")}
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
+              style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
+            >
+              <Plus size={15} aria-hidden /> Record payment
+            </button>
+          )
         }
       />
 
@@ -138,7 +140,7 @@ export default function IncomePage() {
       ) : rows.length === 0 ? (
         <EmptyState
           message="No payments in this period."
-          hint="Use Record payment to log cash received."
+          hint={canOpen("income") ? "Use Record payment to log cash received." : undefined}
         />
       ) : (
         <>

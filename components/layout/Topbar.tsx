@@ -1,14 +1,19 @@
 import { Search, Bell, Menu } from "lucide-react";
 import { C, FONT_HEAD } from "../../lib/theme";
+import { useAppSelector } from "../../store/hooks";
+import { selectCurrentUser } from "../../store/slices/authSlice";
+import UserMenu from "./UserMenu";
 
 interface TopbarProps {
   onOpenMenu: () => void;
 }
 
 export default function Topbar({ onOpenMenu }: TopbarProps) {
+  const firstName = useAppSelector(selectCurrentUser)?.fullName.trim().split(/\s+/)[0];
+
   return (
     <div
-      className="relative overflow-hidden px-3 py-2.5 sm:px-6 sm:py-4 lg:px-8 lg:pt-7 lg:pb-6 flex items-center gap-2.5 sm:gap-3"
+      className="px-3 py-2.5 sm:px-6 sm:py-4 lg:px-8 lg:pt-7 lg:pb-6 flex items-center gap-2.5 sm:gap-3"
       style={{ borderBottom: `1px solid ${C.line}` }}
     >
       <button
@@ -25,7 +30,7 @@ export default function Topbar({ onOpenMenu }: TopbarProps) {
           className="text-[15px] sm:text-lg lg:text-xl font-semibold truncate leading-tight"
           style={{ fontFamily: FONT_HEAD, color: C.ink900 }}
         >
-          Good afternoon, Nayani
+          Good afternoon{firstName && `, ${firstName}`}
         </p>
         <p
           className="text-[11px] sm:text-sm mt-0.5 lg:mt-1 leading-tight"
@@ -62,16 +67,7 @@ export default function Topbar({ onOpenMenu }: TopbarProps) {
             style={{ width: 6, height: 6, background: C.danger }}
           />
         </button>
-        <div
-          className="rounded-full flex items-center justify-center text-xs font-semibold shrink-0 h-8 w-8 sm:h-[38px] sm:w-[38px] sm:text-sm"
-          style={{
-            background: C.brand,
-            color: C.ink900,
-            fontFamily: FONT_HEAD,
-          }}
-        >
-          SP
-        </div>
+        <UserMenu />
       </div>
     </div>
   );

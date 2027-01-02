@@ -7,7 +7,7 @@ import type { SerializedError } from "@reduxjs/toolkit";
 import { ChevronDown, ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import { useGetMonthlyCostReportQuery } from "../../store/api/costReportsApi";
 import { useGetMonthlyProfitAndLossQuery } from "../../store/api/profitAndLossApi";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
 import type {
   ApiBottleSize,
   CostGroupDto,
@@ -653,7 +653,7 @@ export default function ProfitLossPage() {
           </div>
         </div>
       ) : costQuery.isError && !costQuery.isFetching ? (
-        <ErrorState message="The cost breakdown could not be loaded." onRetry={costQuery.refetch} />
+        <ErrorState message={getApiLoadErrorMessage(costQuery.error, "The cost breakdown could not be loaded.")} onRetry={costQuery.refetch} />
       ) : !costQuery.currentData || costQuery.currentData.totalCost <= 0 ? (
         <EmptyState message="No costs recorded for this month." />
       ) : (

@@ -12,7 +12,7 @@ import {
   type FormIssues,
 } from "../../lib/schemas";
 import { toCreateExpenseRequest } from "../../lib/expense";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
 import { toISODate } from "../../lib/period";
 import { money } from "../../lib/format";
 import { C, FONT_BODY } from "../../lib/theme";
@@ -130,7 +130,7 @@ export default function ExpenseForm({ onClose, onSaved }: ExpenseFormProps) {
         </div>
       ) : categoriesQuery.isError ? (
         <ErrorState
-          message="Could not load expense categories."
+          message={getApiLoadErrorMessage(categoriesQuery.error, "Could not load expense categories.")}
           onRetry={() => categoriesQuery.refetch()}
         />
       ) : categories.length === 0 ? (

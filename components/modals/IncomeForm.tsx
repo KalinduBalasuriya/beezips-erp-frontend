@@ -16,7 +16,7 @@ import {
   type FormIssues,
 } from "../../lib/schemas";
 import { newRowKey, prependRow, type Keyed } from "../../lib/rowKey";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
 import { toISODate } from "../../lib/period";
 import { money, qty as fmtQty } from "../../lib/format";
 import { inputStyle, inputClass } from "../../lib/formStyles";
@@ -472,7 +472,7 @@ export default function IncomeForm({ onClose, onSaved }: IncomeFormProps) {
           <Skeleton className="h-24 w-full" />
         </div>
       ) : optionsFailed ? (
-        <ErrorState message="Could not load distributors and flavors." onRetry={retryOptions} />
+        <ErrorState message={getApiLoadErrorMessage(flavorsQuery.error ?? distributorsQuery.error, "Could not load distributors and flavors.")} onRetry={retryOptions} />
       ) : distributors.length === 0 ? (
         <p className="text-[13px]" style={{ fontFamily: FONT_BODY, color: C.ink600 }}>
           No active distributors yet. Add a distributor before recording a payment.
@@ -510,7 +510,7 @@ export default function IncomeForm({ onClose, onSaved }: IncomeFormProps) {
           {dist && accountQuery.isError && !accountQuery.isFetching ? (
             <div className="mb-3 sm:mb-4">
               <ErrorState
-                message="Could not load this distributor's account."
+                message={getApiLoadErrorMessage(accountQuery.error, "Could not load this distributor's account.")}
                 onRetry={accountQuery.refetch}
               />
             </div>

@@ -1,9 +1,17 @@
 import { useState } from "react";
-import { Truck, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Truck, Plus, Trash2 } from "lucide-react";
 import { issueSchema, validate, type FormIssues } from "../../lib/schemas";
 import { toCreateStockIssueRequest } from "../../lib/stockIssue";
+import {
+  findBottleCost,
+  priceAdvice,
+  priceHint,
+  type BottleSizeName,
+  type PricedBottle,
+} from "../../lib/issuePricing";
 import { newRowKey, prependRow, type Keyed } from "../../lib/rowKey";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
+import { usePermissions } from "../../lib/auth/permissions";
 import { toISODate } from "../../lib/period";
 import { money, qty as fmtQty } from "../../lib/format";
 import { inputStyle, inputClass } from "../../lib/formStyles";
@@ -13,7 +21,9 @@ import Field from "../ui/Field";
 import TextInput from "../ui/TextInput";
 import Select from "../ui/Select";
 import FormErrors from "./FormErrors";
+import { AMBER } from "../finance/BottleCostsTable";
 import { ErrorState, Skeleton } from "../ui/States";
+import { useGetBottleCostsQuery } from "../../store/api/bottleCostsApi";
 import { useGetFlavorsQuery } from "../../store/api/flavorsApi";
 import { useGetDistributorsQuery } from "../../store/api/distributorsApi";
 import { useCreateStockIssueMutation } from "../../store/api/stockIssuesApi";
@@ -51,7 +61,7 @@ interface SizeOption {
   /** the row's count for this size */
   key: "largeBottles" | "smallBottles";
   /** as it labels a column or a total, e.g. "Large" */
-  label: string;
+  label: BottleSizeName;
   /** as it reads mid-sentence, e.g. "large bottle" */
   noun: string;
   /** validation path for this size's rate */
@@ -79,6 +89,13 @@ const count = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
 export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps) {
   const flavorsQuery = useGetFlavorsQuery();
   const distributorsQuery = useGetDistributorsQuery();
+  /* only for the price advice: while it loads or if it fails, the form works
+     the same without it, as it does for a user who may not see costs */
+  const { canViewCosts } = usePermissions();
+  const costsQuery = useGetBottleCostsQuery(
+    {},
+    { refetchOnMountOrArgChange: true, skip: !canViewCosts },
+  );
   const [createStockIssue, { isLoading: saving }] = useCreateStockIssueMutation();
 
   const [date, setDate] = useState(() => toISODate(new Date()));
@@ -147,6 +164,17 @@ export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps
   const totalBottles = totals.reduce((sum, t) => sum + t.bottles, 0);
   const totalAmount = totals.reduce((sum, t) => sum + t.amount, 0);
 
+  /* every flavor and size being issued that has a cost to compare with */
+  const costs = costsQuery.isError ? [] : (costsQuery.data?.rows ?? []);
+  const pricedBottles: PricedBottle[] = rows.flatMap((row) =>
+    SIZES.flatMap((size) => {
+      const cost =
+        count(row[size.key]) > 0 ? findBottleCost(costs, row.flavorId, size.label) : undefined;
+      return cost ? [{ cost, size: size.label, price: rateFor(size).value }] : [];
+    }),
+  );
+  const { belowCost, belowSuggested } = priceAdvice(pricedBottles);
+
   /* each flavor once: one already on a row is not offered on another */
   const chosen = new Set(rows.map((r) => r.flavorId).filter(Boolean));
 
@@ -195,7 +223,7 @@ export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps
           <Skeleton className="h-16 w-full" />
         </div>
       ) : optionsFailed ? (
-        <ErrorState message="Could not load distributors and flavors." onRetry={retryOptions} />
+        <ErrorState message={getApiLoadErrorMessage(flavorsQuery.error ?? distributorsQuery.error, "Could not load distributors and flavors.")} onRetry={retryOptions} />
       ) : distributors.length === 0 || flavors.length === 0 ? (
         <p className="text-[13px]" style={{ fontFamily: FONT_BODY, color: C.ink600 }}>
           {distributors.length === 0
@@ -351,6 +379,9 @@ export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
             {issued.map(({ size }) => {
               const { value, set } = rateFor(size);
+              const costHint = priceHint(
+                pricedBottles.filter((b) => b.size === size.label).map((b) => b.cost),
+              );
               return (
                 <Field
                   key={size.key}
@@ -367,10 +398,42 @@ export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps
                     value={value}
                     onChange={(e) => set(e.target.value)}
                   />
+                  {costHint && (
+                    <span
+                      className="block text-[11px] mt-1 sm:text-xs"
+                      style={{ fontFamily: FONT_BODY, color: C.ink400 }}
+                    >
+                      {costHint}
+                    </span>
+                  )}
                 </Field>
               );
             })}
           </div>
+
+          {/* ---------- price advice: never blocks saving ---------- */}
+          {(belowCost.length > 0 || belowSuggested) && (
+            <div role="status" className="space-y-2 mb-3 sm:mb-4" style={{ fontFamily: FONT_BODY }}>
+              {belowCost.length > 0 && (
+                <div
+                  className="flex items-start gap-2 rounded-lg px-3 py-2.5"
+                  style={{ background: C.brandSoft, border: `1px solid ${C.brandLine}` }}
+                >
+                  <AlertTriangle size={14} color={AMBER} className="shrink-0 mt-0.5" aria-hidden />
+                  <ul className="space-y-1 text-[12px] sm:text-[13px]" style={{ color: AMBER }}>
+                    {belowCost.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {belowSuggested && (
+                <p className="text-[11px] sm:text-xs" style={{ color: C.ink600 }}>
+                  {belowSuggested}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* ---------- what the issue comes to ----------
               Each size's quantity times its own rate, so the amount cannot

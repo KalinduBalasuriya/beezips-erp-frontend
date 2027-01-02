@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { setupListeners } from "@reduxjs/toolkit/query";
 import { baseApi } from "./api/baseApi";
+import { authReducer } from "./slices/authSlice";
 
 /**
  * Creates a Redux store.
@@ -12,7 +13,11 @@ import { baseApi } from "./api/baseApi";
  */
 export function makeStore() {
   const store = configureStore({
+    /* login actions carry the password and tokens, and DevTools logs every
+       action, so it is for development only */
+    devTools: process.env.NODE_ENV !== "production",
     reducer: {
+      auth: authReducer,
       [baseApi.reducerPath]: baseApi.reducer,
     },
     middleware: (getDefaultMiddleware) =>

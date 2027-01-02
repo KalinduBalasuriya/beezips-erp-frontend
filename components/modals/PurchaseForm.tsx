@@ -15,7 +15,8 @@ import { money } from "../../lib/format";
 import { toISODate } from "../../lib/period";
 import { rawMaterialSavedMessage, UNIT_LABEL } from "../../lib/rawMaterials";
 import { toCreatePurchaseRequest } from "../../lib/purchase";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
+import { usePermissions } from "../../lib/auth/permissions";
 import { inputStyle, inputClass } from "../../lib/formStyles";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetSelectableRawMaterialsQuery } from "../../store/api/rawMaterialsApi";
@@ -69,6 +70,8 @@ export default function PurchaseForm({
   onClose,
   onSaved,
 }: PurchaseFormProps) {
+  /* machinery & equipment is a cost area, so others only record raw materials */
+  const { canViewCosts } = usePermissions();
   const [kind, setKind] = useState<PurchaseKind>(initialKind);
 
   const materialsQuery = useGetSelectableRawMaterialsQuery("purchase");
@@ -253,33 +256,35 @@ export default function PurchaseForm({
       submitDisabled={kind === "rawMaterial" && !ready}
     >
       {/* ---------- which kind of purchase ---------- */}
-      <div
-        role="group"
-        aria-label="Purchase type"
-        className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-lg sm:inline-grid sm:mb-5"
-        style={{ background: C.surface, border: `1px solid ${C.line}` }}
-      >
-        {KIND_OPTIONS.map((o) => {
-          const active = kind === o.value;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              onClick={() => setKind(o.value)}
-              aria-pressed={active}
-              disabled={saving}
-              className="rounded-md px-2 py-1 min-h-8 text-[12px] font-semibold leading-tight transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3.5 sm:text-xs"
-              style={{
-                fontFamily: FONT_BODY,
-                background: active ? C.brand : "transparent",
-                color: active ? C.ink900 : C.ink600,
-              }}
-            >
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
+      {canViewCosts && (
+        <div
+          role="group"
+          aria-label="Purchase type"
+          className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-lg sm:inline-grid sm:mb-5"
+          style={{ background: C.surface, border: `1px solid ${C.line}` }}
+        >
+          {KIND_OPTIONS.map((o) => {
+            const active = kind === o.value;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => setKind(o.value)}
+                aria-pressed={active}
+                disabled={saving}
+                className="rounded-md px-2 py-1 min-h-8 text-[12px] font-semibold leading-tight transition-colors disabled:opacity-60 sm:min-h-9 sm:px-3.5 sm:text-xs"
+                style={{
+                  fontFamily: FONT_BODY,
+                  background: active ? C.brand : "transparent",
+                  color: active ? C.ink900 : C.ink600,
+                }}
+              >
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {kind === "fixedAsset" ? (
         <>
@@ -301,7 +306,7 @@ export default function PurchaseForm({
         </div>
       ) : materialsQuery.isError ? (
         <ErrorState
-          message="Could not load raw materials."
+          message={getApiLoadErrorMessage(materialsQuery.error, "Could not load raw materials.")}
           onRetry={() => materialsQuery.refetch()}
         />
       ) : materials.length === 0 ? (

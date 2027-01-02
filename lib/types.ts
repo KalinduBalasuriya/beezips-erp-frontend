@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { Permission } from "./auth/permissions";
 
 export interface NavItem {
   label: string;
@@ -8,6 +9,8 @@ export interface NavItem {
   href?: string;
   /** collapsible submenu (Finance → Expenses / Income / Profit & Loss) */
   children?: NavItem[];
+  /** shown only to users with this permission; everyone sees an item without one */
+  permission?: Permission;
 }
 
 export interface SaleItem {
@@ -108,6 +111,11 @@ export type ModalType =
   | "distributor"
   | "flavor"
   | "rawMaterial"
+  | "user"
+  | "editUser"
+  | "changeRole"
+  | "resetPassword"
+  | "deactivateUser"
   | null;
 
 /** Inclusive ISO date range, e.g. month-to-date. */

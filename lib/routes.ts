@@ -5,6 +5,7 @@
  * defined once and the compiler catches a rename everywhere it is used.
  */
 export const ROUTES = {
+  login: "/login",
   dashboard: "/dashboard",
   purchasing: "/purchasing",
   production: "/production",
@@ -15,8 +16,10 @@ export const ROUTES = {
   financeSpendings: "/finance/spendings",
   financeIncome: "/finance/income",
   financeProfitLoss: "/finance/profit-loss",
+  financeBottleCosts: "/finance/bottle-costs",
   reports: "/reports",
   reportsReturnedBottles: "/reports/returned-bottles",
+  users: "/users",
   settings: "/settings",
 } as const;
 
@@ -74,4 +77,26 @@ export function spendingsRoute(view: SpendingView): string {
 /** True when `pathname` is `href` or one of its nested routes. */
 export function isRouteActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The login page, returning to `returnUrl` (a path in this app) afterwards. */
+export function loginRoute(returnUrl: string): string {
+  return `${ROUTES.login}?${new URLSearchParams({ returnUrl })}`;
+}
+
+/** Where to go after logging in: `value` when it is a path inside this app,
+ *  else the dashboard. It comes from the query string, so anyone can craft it;
+ *  an unchecked one could send a user to another site. */
+export function safeReturnUrl(value: unknown): string {
+  if (typeof value !== "string" || !value.startsWith("/")) return ROUTES.dashboard;
+  /* browsers read `//host`, `/\host` and `/<tab>/host` as another site, so
+     compare what the URL really resolves to, not just its first characters */
+  const base = "http://internal.invalid";
+  if (!URL.canParse(value, base)) return ROUTES.dashboard;
+  const url = new URL(value, base);
+  const path = url.pathname + url.search + url.hash;
+  if (url.origin !== base || path.startsWith("//") || isRouteActive(url.pathname, ROUTES.login)) {
+    return ROUTES.dashboard;
+  }
+  return path;
 }
