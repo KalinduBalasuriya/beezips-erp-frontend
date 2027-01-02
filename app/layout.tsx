@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
+import SessionKeeper from "../components/auth/SessionKeeper";
+import SessionRestorer from "../components/auth/SessionRestorer";
 import StoreProvider from "../components/providers/StoreProvider";
 import "./globals.css";
 
@@ -19,7 +21,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <StoreProvider>{children}</StoreProvider>
+        <StoreProvider>
+          <SessionRestorer />
+          <SessionKeeper />
+          {children}
+        </StoreProvider>
       </body>
     </html>
   );

@@ -17,7 +17,7 @@ import { ErrorState, Skeleton } from "../ui/States";
 import { useModals } from "../layout/AppShell";
 
 export default function PurchasesPage() {
-  const { open } = useModals();
+  const { open, canOpen } = useModals();
   /* opens on month-to-date, like the production log */
   const monthRange = useMemo(() => monthToDate(), []);
   const [range, setRange] = useState(monthRange);
@@ -35,7 +35,7 @@ export default function PurchasesPage() {
   const subtitle = loading
     ? "Loading purchases…"
     : isError
-      ? "Purchases could not be loaded"
+      ? undefined
       : `${purchases.length} ${purchases.length === 1 ? "purchase" : "purchases"} in this window`;
 
   const emptyMessage = "No purchases in this date range.";
@@ -47,13 +47,15 @@ export default function PurchasesPage() {
         title="Purchasing"
         subtitle={subtitle}
         action={
-          <button
-            onClick={() => open("purchase")}
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
-            style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
-          >
-            <Plus size={15} aria-hidden /> Add purchase
-          </button>
+          canOpen("purchase") && (
+            <button
+              onClick={() => open("purchase")}
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
+              style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
+            >
+              <Plus size={15} aria-hidden /> Add purchase
+            </button>
+          )
         }
       />
 

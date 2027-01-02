@@ -422,7 +422,11 @@ export default function ReturnedBottlesPage() {
             onChange={(e) => filter(setDistributorId)(e.target.value)}
           >
             <option value="">All distributors</option>
-            {distributors.isError && <option disabled>Distributors could not be loaded</option>}
+            {distributors.isError && (
+              <option disabled>
+                {getApiLoadErrorMessage(distributors.error, "Distributors could not be loaded")}
+              </option>
+            )}
             {distributors.data?.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}

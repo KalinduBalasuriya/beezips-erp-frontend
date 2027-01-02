@@ -30,7 +30,7 @@ const VIEW: Record<
  * the toggle, for a date range.
  */
 export default function SpendingPage({ initialView = "purchases" }: { initialView?: SpendingView }) {
-  const { open } = useModals();
+  const { open, canOpen } = useModals();
   const [view, setView] = useState<SpendingView>(initialView);
   /* opens on month-to-date; Reset returns here. One range for all three
      views, so switching compares like with like. */
@@ -48,13 +48,15 @@ export default function SpendingPage({ initialView = "purchases" }: { initialVie
         title="Spendings"
         subtitle="Purchases, expenses and fixed assets"
         action={
-          <button
-            onClick={() => open(current.modal)}
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
-            style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
-          >
-            <Plus size={15} aria-hidden /> {current.addLabel}
-          </button>
+          canOpen(current.modal) && (
+            <button
+              onClick={() => open(current.modal)}
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
+              style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
+            >
+              <Plus size={15} aria-hidden /> {current.addLabel}
+            </button>
+          )
         }
       />
 

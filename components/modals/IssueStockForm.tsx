@@ -10,7 +10,8 @@ import {
   type PricedBottle,
 } from "../../lib/issuePricing";
 import { newRowKey, prependRow, type Keyed } from "../../lib/rowKey";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
+import { usePermissions } from "../../lib/auth/permissions";
 import { toISODate } from "../../lib/period";
 import { money, qty as fmtQty } from "../../lib/format";
 import { inputStyle, inputClass } from "../../lib/formStyles";
@@ -89,8 +90,12 @@ export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps
   const flavorsQuery = useGetFlavorsQuery();
   const distributorsQuery = useGetDistributorsQuery();
   /* only for the price advice: while it loads or if it fails, the form works
-     the same without it */
-  const costsQuery = useGetBottleCostsQuery({}, { refetchOnMountOrArgChange: true });
+     the same without it, as it does for a user who may not see costs */
+  const { canViewCosts } = usePermissions();
+  const costsQuery = useGetBottleCostsQuery(
+    {},
+    { refetchOnMountOrArgChange: true, skip: !canViewCosts },
+  );
   const [createStockIssue, { isLoading: saving }] = useCreateStockIssueMutation();
 
   const [date, setDate] = useState(() => toISODate(new Date()));
@@ -218,7 +223,7 @@ export default function IssueStockForm({ onClose, onSaved }: IssueStockFormProps
           <Skeleton className="h-16 w-full" />
         </div>
       ) : optionsFailed ? (
-        <ErrorState message="Could not load distributors and flavors." onRetry={retryOptions} />
+        <ErrorState message={getApiLoadErrorMessage(flavorsQuery.error ?? distributorsQuery.error, "Could not load distributors and flavors.")} onRetry={retryOptions} />
       ) : distributors.length === 0 || flavors.length === 0 ? (
         <p className="text-[13px]" style={{ fontFamily: FONT_BODY, color: C.ink600 }}>
           {distributors.length === 0

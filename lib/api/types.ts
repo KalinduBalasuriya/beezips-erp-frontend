@@ -6,6 +6,8 @@
  * either side is a deliberate mapping change rather than a silent drift.
  */
 
+import type { UserRole } from "../auth/roles";
+
 /** RawMaterialUnit — serialised as its name by JsonStringEnumConverter. */
 export type RawMaterialUnit = "Kg" | "G" | "L" | "Ml" | "Pcs" | "Cylinder";
 
@@ -713,8 +715,8 @@ export interface StockIssueResultDto {
   id: number;
   /** what the distributor is charged for the issue */
   totalAmount: number;
-  /** what the issued bottles cost to produce */
-  costOfBottles: number;
+  /** what the issued bottles cost to produce; null without access to costs */
+  costOfBottles: number | null;
 }
 
 /** One payment within an income. */
@@ -797,10 +799,11 @@ export interface DashboardSummaryDto {
   finishedBottlesInStock: SizeCountDto;
   /** cash + cheque + bank transfer */
   cashCollected: number;
-  /** purchases + expenses + fixed assets */
-  spendings: number;
-  /** net profit from the month's profit and loss; negative for a loss */
-  profitOrLoss: number;
+  /** purchases + expenses + fixed assets; null without access to costs */
+  spendings: number | null;
+  /** net profit from the month's profit and loss; negative for a loss, null
+   *  without access to costs */
+  profitOrLoss: number | null;
 }
 
 /** Why a bottle came back; either casing may arrive. */
@@ -976,12 +979,13 @@ export interface InventoryItemDto {
   currentStock: number;
   unit: string;
   reorderLevel: number | null;
-  /** production cost for finished goods */
+  /** production cost for finished goods; this, stockValue and averageUnitCost
+   *  are always null without access to costs */
   lastUnitPrice: number | null;
   /** ISO yyyy-mm-dd */
   updated: string | null;
   status: "In stock" | "Low stock" | "Out of stock";
-  stockValue: number;
+  stockValue: number | null;
   averageUnitCost: number | null;
 }
 
@@ -1063,6 +1067,83 @@ export interface BottleCostsDto {
   /** how the overheads were worked out; not always sent */
   overheadBasis?: string | null;
   rows: BottleCostRowDto[];
+}
+
+/** The signed-in user, as sent with every auth response. */
+export interface AuthUserDto {
+  id: string;
+  email: string;
+  fullName: string;
+  roles: string[];
+}
+
+/** GET /users */
+export interface UserDto {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string | null;
+  isActive: boolean;
+  /** too many wrong passwords in the last 15 minutes */
+  isLockedOut: boolean;
+  /** ISO date-time, UTC */
+  createdAt: string;
+}
+
+/** POST /users */
+export interface CreateUserRequest {
+  email: string;
+  fullName: string;
+  role: UserRole;
+  password: string;
+}
+
+/** PUT /users/{id} — `id` goes in the path, the rest is the body. */
+export interface UpdateUserRequest {
+  id: string;
+  email: string;
+  fullName: string;
+}
+
+/** PUT /users/{id}/role — `id` goes in the path, the rest is the body. Ends the
+ *  user's sessions. */
+export interface ChangeUserRoleRequest {
+  id: string;
+  role: UserRole;
+}
+
+/** POST /users/{id}/reset-password — `id` goes in the path, the rest is the
+ *  body. Also unlocks the account and ends the user's sessions. */
+export interface ResetUserPasswordRequest {
+  id: string;
+  newPassword: string;
+}
+
+/** PUT /users/{id}/active — `id` goes in the path, the rest is the body.
+ *  Deactivating ends the user's sessions at once. */
+export interface SetUserActiveRequest {
+  id: string;
+  isActive: boolean;
+}
+
+/** POST /auth/login */
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+/** POST /auth/logout */
+export interface LogoutRequest {
+  refreshToken: string;
+}
+
+/** What the API returns when a session starts; expiries are ISO date-times. */
+export interface AuthResponse {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+  user: AuthUserDto;
 }
 
 /** RFC 7807 problem details, as returned by the API's exception handler.

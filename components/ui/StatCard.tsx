@@ -15,6 +15,8 @@ interface StatCardProps {
   trend?: string;
   trendUp?: boolean;
   sub?: string;
+  /** why there is no value; replaces `sub`, and shows on a phone too */
+  note?: string;
   /** route the "View all" control links to */
   viewAllHref?: string;
   /** accessible name for it, which needs to say where it goes */
@@ -30,6 +32,7 @@ export default function StatCard({
   trend,
   trendUp,
   sub,
+  note,
   viewAllHref,
   viewAllLabel,
   className = "",
@@ -78,7 +81,15 @@ export default function StatCard({
       <div className="flex items-center justify-between gap-2 mt-0.5 sm:mt-1">
         {/* the sub-line is secondary detail — it costs a row of height on a
             phone, so it only appears once there's room for it */}
-        {sub && (
+        {note && (
+          <p
+            className="text-[11px] leading-snug sm:text-xs"
+            style={{ fontFamily: FONT_BODY, color: C.ink400 }}
+          >
+            {note}
+          </p>
+        )}
+        {sub && !note && (
           <p className="hidden sm:block text-xs" style={{ fontFamily: FONT_BODY, color: C.ink400 }}>
             {sub}
           </p>

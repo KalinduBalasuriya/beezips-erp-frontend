@@ -20,22 +20,34 @@ import IncomeForm from "../modals/IncomeForm";
 import DistributorForm from "../modals/DistributorForm";
 import FlavorForm from "../modals/FlavorForm";
 import RawMaterialForm from "../modals/RawMaterialForm";
+import ChangeRoleForm from "../modals/ChangeRoleForm";
+import DeactivateUserDialog from "../modals/DeactivateUserDialog";
+import EditUserForm from "../modals/EditUserForm";
+import ResetPasswordForm from "../modals/ResetPasswordForm";
+import UserForm from "../modals/UserForm";
 import Toast from "../ui/Toast";
 import type { ModalType } from "../../lib/types";
-import type { RawMaterialCategory } from "../../lib/api/types";
+import type { RawMaterialCategory, UserDto } from "../../lib/api/types";
+import { FORM_PERMISSIONS, usePermissions } from "../../lib/auth/permissions";
 import { rawMaterialSavedMessage } from "../../lib/rawMaterials";
 
-/** How the raw material form should open; the other forms take no options. */
+/** What a form opens with; most take no options. */
 interface ModalOptions {
-  /** category to preselect */
+  /** raw material form: category to preselect */
   category?: RawMaterialCategory;
-  /** show the note that leads to the Add flavor form */
+  /** raw material form: show the note that leads to the Add flavor form */
   offerFlavor?: boolean;
+  /** the forms that act on one user: who; required there */
+  user?: UserDto;
 }
 
 interface ModalControls {
   /** opens one of the shared Quick Action forms */
   open: (modal: Exclude<ModalType, null>, options?: ModalOptions) => void;
+  /** whether the user may use that form; hide whatever opens it when not */
+  canOpen: (modal: Exclude<ModalType, null>) => boolean;
+  /** shows a short confirmation, for an action that needs no form */
+  notify: (message: string) => void;
 }
 
 const ModalContext = createContext<ModalControls | null>(null);
@@ -62,16 +74,25 @@ export function useModals(): ModalControls {
  */
 export default function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [modal, setModal] = useState<ModalType>(null);
+  const permissions = usePermissions();
+  const [requested, setModal] = useState<ModalType>(null);
+  /* checked here as well, so no form opens for a user who cannot save it */
+  const modal = requested && permissions[FORM_PERMISSIONS[requested]] ? requested : null;
   const [modalOptions, setModalOptions] = useState<ModalOptions>({});
   const [toast, setToast] = useState("");
 
   const closeModal = useCallback(() => setModal(null), []);
-  const save = useCallback((message: string) => {
-    setModal(null);
+  const notify = useCallback((message: string) => {
     setToast(message);
     setTimeout(() => setToast(""), 2600);
   }, []);
+  const save = useCallback(
+    (message: string) => {
+      setModal(null);
+      notify(message);
+    },
+    [notify],
+  );
 
   const controls = useMemo<ModalControls>(
     () => ({
@@ -79,8 +100,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
         setModal(m);
         setModalOptions(options);
       },
+      canOpen: (m) => permissions[FORM_PERMISSIONS[m]],
+      notify,
     }),
-    [],
+    [notify, permissions],
   );
 
   return (
@@ -137,9 +160,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <IssueStockForm
             onClose={closeModal}
             onSaved={(result) =>
-              save(`Stock issued · ${result.totalAmount.toLocaleString("en-LK", {
-                maximumFractionDigits: 2,
-              })}Rs`)
+              save(
+                `Stock issued · ${result.totalAmount.toLocaleString("en-LK", {
+                  maximumFractionDigits: 2,
+                })}Rs`,
+              )
             }
           />
         )}
@@ -153,9 +178,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <IncomeForm
             onClose={closeModal}
             onSaved={(result) =>
-              save(`Payment recorded · ${result.totalCredit.toLocaleString("en-LK", {
-                maximumFractionDigits: 2,
-              })}Rs credited`)
+              save(
+                `Payment recorded · ${result.totalCredit.toLocaleString(
+                  "en-LK",
+                  {
+                    maximumFractionDigits: 2,
+                  },
+                )}Rs credited`,
+              )
             }
           />
         )}
@@ -177,9 +207,56 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {modal === "rawMaterial" && (
           <RawMaterialForm
             initialCategory={modalOptions.category}
-            onAddFlavor={modalOptions.offerFlavor ? () => controls.open("flavor") : undefined}
+            onAddFlavor={
+              modalOptions.offerFlavor
+                ? () => controls.open("flavor")
+                : undefined
+            }
             onClose={closeModal}
             onSaved={(created) => save(rawMaterialSavedMessage(created))}
+          />
+        )}
+
+        {modal === "user" && (
+          <UserForm
+            onClose={closeModal}
+            onSaved={(name) => save(`${name} can now log in`)}
+          />
+        )}
+
+        {modal === "editUser" && modalOptions.user && (
+          <EditUserForm
+            user={modalOptions.user}
+            onClose={closeModal}
+            onSaved={(name) => save(`${name}'s details saved`)}
+          />
+        )}
+
+        {modal === "changeRole" && modalOptions.user && (
+          <ChangeRoleForm
+            user={modalOptions.user}
+            onClose={closeModal}
+            onSaved={(role) =>
+              save(`${modalOptions.user?.fullName}'s role is now ${role}`)
+            }
+          />
+        )}
+
+        {modal === "resetPassword" && modalOptions.user && (
+          <ResetPasswordForm
+            user={modalOptions.user}
+            onClose={closeModal}
+            onSaved={() =>
+              save(`Password reset for ${modalOptions.user?.fullName}`)
+            }
+          />
+        )}
+
+        {modal === "deactivateUser" && modalOptions.user && (
+          <DeactivateUserDialog
+            user={modalOptions.user}
+            onClose={closeModal}
+            onSaved={() => save(`${modalOptions.user?.fullName} deactivated`)}
           />
         )}
 

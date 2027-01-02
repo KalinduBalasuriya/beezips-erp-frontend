@@ -4,9 +4,10 @@ import { Plus } from "lucide-react";
 import { useModals } from "../layout/AppShell";
 import { C, FONT_BODY } from "../../lib/theme";
 
-/** Opens the shared Add Distributor dialog. */
+/** Opens the shared Add Distributor dialog; renders nothing for a user who may not. */
 export default function AddDistributorButton() {
-  const { open } = useModals();
+  const { open, canOpen } = useModals();
+  if (!canOpen("distributor")) return null;
 
   return (
     <button

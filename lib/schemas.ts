@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { USER_ROLES } from "./auth/roles";
 import { toISODate } from "./period";
 import { RAW_MATERIAL_CATEGORIES } from "./inventory";
 import { RAW_MATERIAL_UNITS } from "./rawMaterials";
@@ -590,6 +591,38 @@ export const distributorSchema = z.object({
 
 export type DistributorInput = z.input<typeof distributorSchema>;
 export type DistributorOutput = z.output<typeof distributorSchema>;
+
+/* ---------- Users ---------- */
+
+/** The rules below in words, for the hint under a new password. */
+export const PASSWORD_RULES =
+  "At least 8 characters, with an uppercase letter, a lowercase letter and a digit.";
+
+/** The API's own password rules; it checks them again. */
+const newPassword = z
+  .string()
+  .min(1, "Enter a password.")
+  .min(8, "Use at least 8 characters.")
+  .regex(/[A-Z]/, "Add an uppercase letter.")
+  .regex(/[a-z]/, "Add a lowercase letter.")
+  .regex(/[0-9]/, "Add a digit.");
+
+export const userDetailsSchema = z.object({
+  fullName: requiredText("Enter the user's full name."),
+  email: requiredText("Enter the user's email.").pipe(z.email("Enter a valid email address.")),
+});
+
+export type UserDetailsInput = z.input<typeof userDetailsSchema>;
+
+/** A new user also gets a role and a first password. */
+export const userSchema = userDetailsSchema.extend({
+  role: z.enum(USER_ROLES, "Choose a role."),
+  password: newPassword,
+});
+
+export type UserInput = z.input<typeof userSchema>;
+
+export const resetPasswordSchema = z.object({ newPassword });
 
 /* ---------- Add flavor ---------- */
 

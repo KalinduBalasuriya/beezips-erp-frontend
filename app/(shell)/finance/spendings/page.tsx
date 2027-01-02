@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import RequirePermission from "../../../../components/auth/RequirePermission";
 import SpendingPage from "../../../../components/finance/SpendingPage";
 import { SPENDING_VIEWS, type SpendingView } from "../../../../lib/routes";
 
@@ -13,5 +14,9 @@ export default async function Page({
 }) {
   const { view } = await searchParams;
   const initialView = SPENDING_VIEWS.find((v): v is SpendingView => v === view);
-  return <SpendingPage initialView={initialView} />;
+  return (
+    <RequirePermission permission="canViewCosts">
+      <SpendingPage initialView={initialView} />
+    </RequirePermission>
+  );
 }

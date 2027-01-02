@@ -10,7 +10,7 @@ import {
 import { qty as fmtQty } from "../../lib/format";
 import { toISODate } from "../../lib/period";
 import { toCreatePulpExtractionRequest } from "../../lib/pulpExtraction";
-import { getApiErrorMessages } from "../../lib/api/errors";
+import { getApiErrorMessages, getApiLoadErrorMessage } from "../../lib/api/errors";
 import { inputStyle, inputClass } from "../../lib/formStyles";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useGetSelectableRawMaterialsQuery } from "../../store/api/rawMaterialsApi";
@@ -119,7 +119,7 @@ export default function PulpExtractionForm({
         </div>
       ) : fruitsQuery.isError ? (
         <ErrorState
-          message="Could not load fruits."
+          message={getApiLoadErrorMessage(fruitsQuery.error, "Could not load fruits.")}
           onRetry={() => fruitsQuery.refetch()}
         />
       ) : fruits.length === 0 ? (

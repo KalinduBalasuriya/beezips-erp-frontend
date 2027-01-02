@@ -4,6 +4,8 @@ import { useId, useState, type FormEvent } from "react";
 import { Check, Pencil, X } from "lucide-react";
 import { getApiErrorMessages } from "../../lib/api/errors";
 import type { InventoryItemDto } from "../../lib/api/types";
+import { usePermissions } from "../../lib/auth/permissions";
+import { EMPTY_VALUE } from "../../lib/format";
 import { stockText } from "../../lib/inventory";
 import { C, FONT_BODY, FONT_MONO } from "../../lib/theme";
 import { useSetReorderLevelMutation } from "../../store/api/inventoryApi";
@@ -23,8 +25,23 @@ function parseLevel(text: string, whole: boolean): { level: number | null } | { 
     : { problem: "Enter a number with up to 3 decimals." };
 }
 
-/** An item's reorder level, edited in place. */
+/** An item's reorder level: edited in place, or plain text for a user who may not. */
 export default function ReorderLevelCell({ item }: { item: InventoryItemDto }) {
+  const { canEditProduction } = usePermissions();
+  if (canEditProduction) return <ReorderLevelEditor item={item} />;
+
+  const isSet = item.reorderLevel !== null;
+  return (
+    <span
+      className="whitespace-nowrap"
+      style={{ fontFamily: isSet ? FONT_MONO : FONT_BODY, color: isSet ? C.ink600 : C.ink400 }}
+    >
+      {item.reorderLevel === null ? EMPTY_VALUE : stockText(item.reorderLevel, item.unit)}
+    </span>
+  );
+}
+
+function ReorderLevelEditor({ item }: { item: InventoryItemDto }) {
   const whole = item.itemType === "FinishedGoods";
   const [editing, setEditing] = useState(false);
   /** set once the editor has been open, so closing it returns the focus */

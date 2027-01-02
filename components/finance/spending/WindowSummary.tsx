@@ -21,11 +21,12 @@ export default function WindowSummary({
   noun,
   period,
 }: WindowSummaryProps) {
+  /* the view below says what went wrong */
+  if (failed && !loading) return null;
+
   const text = loading
     ? `Loading ${noun[1]}…`
-    : failed
-      ? `${noun[1][0].toUpperCase()}${noun[1].slice(1)} could not be loaded`
-      : `${money(total)} across ${count} ${count === 1 ? noun[0] : noun[1]} · ${period}`;
+    : `${money(total)} across ${count} ${count === 1 ? noun[0] : noun[1]} · ${period}`;
 
   return (
     <p

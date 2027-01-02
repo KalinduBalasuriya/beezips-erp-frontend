@@ -3,17 +3,19 @@
 import { ChevronDown } from "lucide-react";
 import { getApiErrorMessages } from "../../lib/api/errors";
 import type { InventoryItemDto, RawMaterialCategory } from "../../lib/api/types";
+import { usePermissions } from "../../lib/auth/permissions";
 import { RAW_MATERIAL_CATEGORIES } from "../../lib/inventory";
 import { C, FONT_BODY } from "../../lib/theme";
 import { useSetInventoryCategoryMutation } from "../../store/api/inventoryApi";
 
 /** An item's category: a dropdown that saves on change for a raw material,
- *  plain text for finished goods. */
+ *  plain text for finished goods and for a user who may not edit. */
 export default function CategorySelect({ item }: { item: InventoryItemDto }) {
   const [setCategory, { isLoading, error }] = useSetInventoryCategoryMutation();
+  const { canEditProduction } = usePermissions();
   const { rawMaterialId } = item;
 
-  if (rawMaterialId === null) return <>{item.category}</>;
+  if (rawMaterialId === null || !canEditProduction) return <>{item.category}</>;
 
   return (
     <>

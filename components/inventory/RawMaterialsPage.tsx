@@ -23,7 +23,7 @@ type Tab = InventoryFilter | "With distributors";
 /** The full Inventory register — raw materials and finished goods,
  *  plus the bottles distributors are holding. */
 export default function InventoryPage() {
-  const { open } = useModals();
+  const { open, canOpen } = useModals();
   const [tab, setTab] = useState<Tab>("All");
   /* kept apart: one searches item names, the other distributor names */
   const [itemQuery, setItemQuery] = useState("");
@@ -79,19 +79,21 @@ export default function InventoryPage() {
           `${inventory.itemCount} items tracked · ${inventory.belowReorderCount} below reorder level`
         }
         action={
-          <button
-            onClick={() =>
-              open("rawMaterial", {
-                /* tabs that aren't a raw material category preselect nothing */
-                category: RAW_MATERIAL_CATEGORIES.find((c) => c === tab),
-                offerFlavor: true,
-              })
-            }
-            className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
-            style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
-          >
-            <Plus size={15} aria-hidden /> Add inventory item
-          </button>
+          canOpen("rawMaterial") && (
+            <button
+              onClick={() =>
+                open("rawMaterial", {
+                  /* tabs that aren't a raw material category preselect nothing */
+                  category: RAW_MATERIAL_CATEGORIES.find((c) => c === tab),
+                  offerFlavor: true,
+                })
+              }
+              className="flex items-center justify-center gap-2 rounded-lg px-4 py-1 min-h-8 sm:py-2 sm:min-h-11 text-[13px] sm:text-sm font-semibold self-start sm:self-auto shrink-0 transition-transform active:scale-[0.98]"
+              style={{ fontFamily: FONT_BODY, color: C.ink900, background: C.brand }}
+            >
+              <Plus size={15} aria-hidden /> Add inventory item
+            </button>
+          )
         }
       />
 
